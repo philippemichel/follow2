@@ -128,6 +128,9 @@ mutate(month = paste0("M ", c("0","6",12,18,24,30,36,42,48))) |>
   ggplot() +
   aes(x = fct_reorder(month, n, .desc = TRUE), y = n)  +
   geom_bar(stat = "identity", fill ="lightblue") +
+  
+  geom_point(size = 3) +
+  geom_line() +
    theme_light() +
   labs(
     title = "Number of patients followed",
@@ -254,7 +257,7 @@ tt |>
   dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog, 
                 tp53_status,igvh_status, cardio, renal_failure,
                 clearc, fit, cardiac_arrythmia, ischemic_heart_disease,
-                hypertension,stroke, tt1, ) |> 
+                hypertension,stroke, tt1 ) |> 
   tbl_summary(
     by = tt1,
     statistic = list(all_categorical() ~ "{n} ({p}%)"),
@@ -359,7 +362,7 @@ zz <- tt |>
   dplyr::filter(tt1 != "Other treatment") 
 
 glm(tt1 ~ prem_ligne+ agec + cardiac_arrythmia +
-    + cirsc+ ecog +
+    + cirsc + 
            tp53_status , 
          data = zz,
          family = "binomial") |> 
@@ -403,7 +406,6 @@ tt |>
    modify_header(label ~ " ") |>
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "prem_lignettinit", lg = TRUE) 
 ```
-
 
 
 ### Diminution des doses

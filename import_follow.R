@@ -81,22 +81,19 @@ tt <- tt |>
   mutate(tt1 = fct_relevel(tt1, "BTKi", "venetoclax", "Other treatment")) |>
   dplyr::select(!if_other_explain) |>
   mutate(tt1 = as.factor(tt1)) |>
-  mutate(clearc = case_when(
-    clearance_mdrd < 120 ~ "Normal",
-    clearance_mdrd >= 120 ~ "Abnormal",
-    .default = NA
+  mutate(cirsc = ifelse(score_cirs> 6, "High", "Low")) |>
+  mutate(clear = case_when (
+    is.na(clearance_ckd_epi) ~ clearance_mdrd,
+    .default = clearance_ckd_epi
   )) |>
- # mutate(cirs = score_cirs +4) |>
-  mutate(cirsc = case_when(
-    score_cirs <= 6 ~ "Low",
-    score_cirs > 6 ~ "High",
-    .default = NA
-  )) |>
+  mutate(clear = case_when (
+    is.na(clear) ~ clearance_cockroft,
+    .default = clear)) |>
+  mutate(clearc = ifelse(clear<70, "anormal", "normal")) |>
   mutate(fit = case_when(
-    cirsc == "Low" & clearc <! 70 ~ "Fit",
-    cirsc == "High" | clearc > 70 ~ "Unfit",
-    .default = NA
-  ))
+    cirsc == "High" | clearc == "anormal" ~ "unfit",
+    cirsc == "Low" & clearc == "normal" ~ "fit",
+    .default = NA))
 
 var_label(tt$tt1) <- "Initial treatment"
 

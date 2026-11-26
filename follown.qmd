@@ -1,5 +1,5 @@
 ---
-subtitle: "Rapport statistique V0.3"
+subtitle: "Rapport"
 cache: false
 ---
 
@@ -9,602 +9,577 @@ cache: false
 
 rm(list = ls())
 #
-library("gtsummary")
-library("kableExtra")
-library("labelled")
-library("naniar")
-library("readODS")
-library("corrplot")
-library("biostats")
+library(baseph)
+library(tidyverse)
+library(gtsummary)
+library(kableExtra)
+library(labelled)
+library(epiDisplay)
+library(visdat)
+library(corrplot)
+library(biostats)
 library("colorspace")
 library("apyramid")
- library("lme4")
-library("lmerTest")
-library("performance")
-library("baseph")
-library("tidyverse")
+library("FactoMineR")
+library("factoextra")
+library("missMDA")
+library("readODS")
+library("ggsci")
 library("survival")
 library("survminer")
-
+#
 load("datas/follow.RData")
-expx <- TRUE
-classeur <- "follow_n_v2.ods"
+expx <- FALSE
 #
 ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
 stt <- list(
   all_continuous() ~ "{mean} ± {sd}",
   all_categorical() ~ "{n}/{N} ({p}%)"
 )
-#
-#
-theme_set(
-  theme_light() +
-    theme(
-      plot.title = element_text(size = 14, face = "bold"),
-      axis.title.x = element_blank(),
-      axis.title.y = element_text(size = 12),
-      axis.text = element_text(size = 12),
-      legend.position = "top",
-      legend.title = element_blank()
-    )
-)
-scale_fill_cav <- function(...) scale_fill_viridis_d(option = "plasma", begin = 0.4, ...)
-scale_colour_cav <- function(...) scale_colour_viridis_d(option = "plasma", begin = 0.4, end = 0.8, ...)
 ```
 
-# Échantillon
+\bigskip
 
-L'échantillon comporte `r nrow(tt)` cas pour 
-`r ncol(tt)` variables utilisables : 
-les variables vides ou constantes ont été
-supprimées ainsi que les "if\dots" comportant trop peu de réponses. 
+\begin{notebox}[Attention !]
+Pour toutes les variables binaire (oui/non), seul le code "`Oui`" est présenté dans la plupart des tableaux.
+\end{notebox}
+
+Sont considérés comme `Traitement fixe` les patients ayant reçu un traitement 
+comportant du venetoclax et comme `Traitement variable` les autres.
+
+# Validation de la population
+
+Le tableau sur le suivi des patient après    l'inclusion (20260630_Extraction FOLLOW.xlsx) & celui sur le traitement initial (/home/philm/usrc/follow2/datas/reserve/20260715_Extraction Follow n°2_Lignes antérieures_Binet_Date diag_Richter.xlsx) ne prennent pas en compte exactement les mêmes patients. L'analyse se base sur les patients inclus avec suivi.
+
+Pour le patient 2068872 aucune donnée n'est remplie, il est donc exclu de l'analyse. 
+
+L'échantillon comporte `r nrow(tt)` cas.
 
 ## Données manquantes
 
-La notion de $donnée manquante$ n'a de sens que pour les données à l'inclusion.  
-
 ```{r}
-#| label: tbl-manq
-#| tbl-cap: Données manquantes
+#| label: fig-manq
+#| fig-cap: missing data
+#| fig-asp: 1
 
-tt |> 
-  dplyr::select(center:patient_receive_a_treatment,ecog:type_treatment_1) |>
-  dplyr::select(! starts_with("if")) |> 
-  dplyr::select(! opportunistic_infections) |> 
-  miss_var_summary() |> 
-  dplyr::slice(1:10)
+
+vis_dat(tt[,6:33],
+         sort_type = FALSE,
+          warn_large_data = FALSE) +
+  labs(title = "Missing data") +
+    theme(
+    legend.position = "bottom",
+    axis.text.x = element_text(angle = 70, vjust =0, hjust=0)
+  )
 ```
+
+les données concernant la créatinine & les diverses estimations de la clearance sont très mal remplies. 
 
 
 
 # Description de la population
 
 ```{r}
-#| label: tbl-demog
-#| tbl-cap: Données démographiques
+#|  label: constants
+
+tt <- tt |> 
+  janitor::remove_constant()
+```
+
+```{r}
+#| label: tbl-qualsuivi
+#| tbl-cap:  Number of patients followed
 
 tt |> 
-  dplyr::select(sex:initial_diagnosis, ecog:score_cirs,tp53_status,igvh_status, prem_ligne ) |> 
-    tbl_summary(by = prem_ligne, missing = "no",
-                sort = all_categorical() ~ "frequency") |> 
-    add_overall() |>
-  add_ci( pattern = "{stat} [{ci}]") |> 
-add_p() |> 
-  bold_p() |> 
-   modify_header(label = " ") |>
-  bold_labels() |> 
-  add_n() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "demog", lg = TRUE) 
-  
-
-```
-
-
-```{r}
-#| label: tbl-atcd
-#| tbl-cap: Antécédents
-#| 
-tt |> 
-  dplyr::select(ischemic_heart_disease:renal_failure,opportunistic_infections:any_other_comorbidity,
-                prem_ligne) |> 
-  dplyr::select(! starts_with("if")) |> 
-    tbl_summary(by = prem_ligne,
-                missing = "no",sort = all_categorical() ~ "frequency") |> 
-    add_overall() |>
-  add_ci( pattern = "{stat} [{ci}]")  |> 
-add_p() |> 
-  bold_p() |>
-   modify_header(label = " ") |>
-  bold_labels() |> 
-  add_n() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "atcd", lg = TRUE)
-
-```
-
-
-
-
-```{r}
-#| label: tbl-nsuivi
-#| tbl-cap: Nombre de patients suivis
-
-zz <-  tt |> 
-  dplyr::select(prem_ligne,starts_with("date_follow_up")) |> 
-  pivot_longer(cols = starts_with("date_follow_up")) |> 
-  mutate(across(everything(), as.factor)) |> 
-  mutate(name = str_sub(name,-3)) |> 
-  mutate(Month = case_when(
-    name == "t_1" ~ "Inclusion",
-    TRUE ~ name  )) |> 
-  drop_na(value)
-   
-
-zz |> 
-  dplyr::select(Month, prem_ligne) |> 
-  tbl_summary(by = prem_ligne, statistic = list( all_categorical() ~ "{n}")) |> 
-   modify_header(label = " ") |>
-    add_overall() |>
-   modify_header(label = " ") |>
-  bold_labels() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "nsuivi", lg = TRUE)
-```
-
-```{r}
-#| label: fig-nsuivi
-#| fig-cap: Nombre de patients suivis
-
-zz |> 
-  summarise(n = n(), .by = Month) |> 
-  ggplot(aes(x = Month, y = n)) +
-  geom_line(group = 1) +
-  geom_point(fill = "steelblue") +
-  labs(title = "Number of patients") 
-  
-  
-```
-
-
-
-
-# Critère principal
-
-
-## Première ligne ou non
-
-```{r}
-tt |> 
-  #| label: tbl-tt1lig
-#| tbl-cap: Traitement de première intention ou non
-#| 
-  dplyr::select(tt1,prem_ligne) |>
-  tbl_summary(by = prem_ligne) |> 
-  add_p()|> 
-  add_ci( pattern = "{stat} [{ci}]")  |>
-  bold_p() |>
-  modify_header(label = "") |>
-  bold_labels() |> 
-    gexptabph(exp = expx, nomfich = classeur , nomsheet = "tt1lig", lg = TRUE)
-
-```
-
-```{r}
-#| label: prepaprem
-
-tti <- tt |> 
-  dplyr::filter(patient_receive_a_treatment == "no") 
-```
-
-Sauf indication contraire tous les tableaux & figures suivants ne prennent en compte que les patients en première ligne de traitement à l'inclusion soit `r nrow(tti)` patients.
-
-```{r}
-#| label: tbl-tt1
-#| tbl-cap: Traitement de première intention
-
-tti |> 
-  dplyr::select(tt1) |> 
+  dplyr::select(starts_with("patient_status")) |> 
+  mutate_all(~ as.factor(ifelse(!is.na(.x), "yes", "no"))) |> 
   tbl_summary() |> 
-  add_ci( pattern = "{stat} [{ci}]")  |> 
-   modify_header(label = " ") |>
-  modify_spanning_header(all_stat_cols() ~ "**N (%)**") |>
-  bold_labels() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "tt1", lg = TRUE)
+   bold_labels() |>
+
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "qualsuivi", lg = TRUE)
 ```
-
-
-Un patient a reçu venetoclax + BTKi & a été classé en `venetoclax`.
-
-## Traitement initial vs population
 
 ```{r}
-#| label: tbl-tt1demog
-#| tbl-cap: Traitement de première intention selon la population
+#| label: fig-qualsuivi
+#| fig-cap: Number of patients followed
 
-tti |> 
-  dplyr::select(tt1, sex, agec,initial_diagnosis,binet_stage_at_diagnosis, patient_receive_a_treatment) |> 
-  tbl_summary(by = tt1, 
-              missing = "no",sort = all_categorical() ~ "frequency", 
-              percent = "row") |>
-  add_p() |>
-  add_n() |> 
-  bold_p() |>
-   modify_header(label = " ") |>
-  bold_labels() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "tt1demog", lg = FALSE)
+zz<- tt |>
+  dplyr::select(starts_with("patient_status")) |> 
+  pivot_longer(cols = everything(), names_to = "month", values_to = "n") |>
+  mutate(month = as.factor(month)) |>
+  drop_na() |> 
+   group_by(month) |> 
+   summarise(n = n()) |> 
+   mutate(n = as.numeric(n)) |> 
+   add_row(month = "Inclusion", n = 211, .before = 1)
+
+zz |> 
+mutate(month = paste0("M ", c("0","6",12,18,24,30,36,42,48))) |> 
+  ggplot() +
+  aes(x = fct_reorder(month, n, .desc = TRUE), y = n)  +
+  geom_bar(stat = "identity", fill ="lightblue") +
+   theme_light() +
+  labs(
+    title = "Number of patients followed",
+    x = "Month",
+    y = "N"
+  ) +
+  theme(
+    plot.title = element_text(size = 14, face = "bold"),
+    plot.subtitle = element_text(size = 12),
+    axis.title.x = element_text(size = 12),
+    axis.title.y = element_text(size = 12),
+    axis.text.x = element_text(size = 12),
+    axis.text.y = element_text(size = 12),
+    legend.position = "none"
+  )
+
 ```
-
-
-## Traitement initial vs antécédents
-
-```{r}
-#| label: tbl-tt1atcd
-#| tbl-cap: Traitement de première intention selon la population
-
-tti |> 
-  dplyr::select(tt1, ecog:renal_failure,opportunistic_infections,
-                any_other_comorbidity) |> 
-  dplyr::select(! starts_with("if")) |> 
-  tbl_summary(by = tt1, 
-              missing = "no",sort = all_categorical() ~ "frequency",
-              percent = "row") |> 
-  add_p() |>
-  add_n() |> 
-    bold_p() |>
-   modify_header(label = " ") |>
-  bold_labels() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "tt1atcd", lg = TRUE)
-```
-
 
 
 
 # Avant l'inclusion
 
-
 ```{r}
-#| label: tbl-ttav1
-#| tbl-cap: Lignes de traitement avant l'inclusion
+#| label: tbl-ant1
+#| tbl-cap: First line or relapse
 
 tt |> 
-  dplyr::select(patient_receive_a_treatment,if_yes_number_lines_before) |> 
-  tbl_summary( missing = "no",sort = all_categorical() ~ "frequency") |> 
-  add_n() |> 
-   modify_header(label = " ") |>
-    add_ci( pattern = "{stat} [{ci}]")  |> 
-  bold_labels() |> 
-  gexptabph(exp = expx, nomfich = classeur,
-            nomsheet = "ttav1", lg = TRUE)
-```
-
-```{r}
-#| label: tbl-ttav2
-#| tbl-cap: Type de traitement reçu avant l'inclusion
-
-typ <- tibble(ttant =c(tt$type_1_line_therapy,tt$type_2_line_therapy,
-         tt$type_3_line_therapy,tt$type_4_line_therapy,
-         tt$type_5_line_therapy,tt$type_6_line_therapy,
-         tt$type_7_line_therapy
-         ))
-typ <- typ |>  
-  drop_na() |> 
-mutate(ttant =  
-case_when(
-  str_detect(ttant, "venetocl") ~ "venetoclax",
-  str_detect(ttant, "inib") ~ "BTKi",
-  TRUE ~ "Other"
-))
-
-typ |> 
-  tbl_summary( missing = "no",
-               sort = all_categorical() ~ "frequency") |> 
-  add_n() |> 
-    add_ci( pattern = "{stat} [{ci}]")  |> 
-   modify_header(label = " ") |>
-  bold_labels() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "tt1av2", lg = TRUE)
+  dplyr::select(prem_ligne) |>
+  tbl_summary(missing = "no",
+              statistic = stt,
+              sort = all_categorical() ~ "frequency") |> 
+   bold_labels() |> 
+     modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "ant1", lg = TRUE)
 ```
 
 
-# Courbes de survie
-
-## Survie globale 
-
-### Survie simple (uniquement mortalité)
-
 ```{r}
-#| label: fig-surv_glob
-#| fig-cap: Courbe de survie (mortalité)
+#| label: tti
 
-ttc <- tti |> 
-  rowwise() |> 
-  mutate(dmax = max(c_across(starts_with("date_")), na.rm = TRUE)) |> 
-  ungroup() |> 
-  mutate(dcd = if_else(status_at_end_study == "Death", 1, 0, missing = 0)) |> 
-  mutate(suivi = as.numeric(dmax - date_inclusion)/30.5)
-dd <- Surv(time = ttc$suivi, event = ttc$dcd)
-ddt <- survfit(dd ~ 1)
-ggsurvplot(
-  ddt,
-  data = ttc,
-  risk.table = TRUE,
-  conf.int = TRUE,
-  xlab = "Time in months",
-  ylab = "Survival probability",
-  title = "Survie",
-  subtitle = "Kaplan-Meier survival curve",
-  legend = "none",
-  risk.table.y.text.col = TRUE,
-  risk.table.y.text = FALSE,
-    surv.median.line = "hv"
-)
+tti <- tt |> 
+  dplyr::filter(prem_ligne == "First line" )
 ```
 
-### Survie sans rechute
+Sauf mention contraire les résultats suivants ne concernent que les patients en première ligne de traitement à l’inclusion soit `r nrow(tt(tti)` cas.
 
-On censure sur la mortalité & la rechute.
+
+# Critère principal 
+
+Les diverses molécules utilisées sont regroupées par traitement selon la classification suivante : 
+
+
+
 
 ```{r}
-#| label: fig-surv_rech
-#| fig-cap: Courbe de survie ou rechute
+#| label: tbl-tt1s
+#| tbl-cap: Initial Treatment
 
-ttc <- tti |> 
-  rowwise() |> 
-  mutate(dmax = max(c_across(starts_with("date_")), na.rm = TRUE)) |> 
-  ungroup() |> 
-  mutate(dcd = if_else(status_at_end_study == "Death", 1, 0, missing = 0)) |> 
-  mutate(suivi = as.numeric(dmax - date_inclusion)/30.5) |> 
-   mutate(repl = paste0(if_relapse_date_m18, 
-                        if_relapse_date_m24, if_relapse_date_m36)) |> 
-  mutate(repl = stringr::str_replace_all(repl,"NA","")) |> 
-   mutate(dmax= ymd(str_sub(paste0(repl,dmax),1,10))) |> 
-  mutate(dcd2 = ifelse(repl >1 ,1, dcd))
+tti |> 
+  tbl_cross(type_treatment_1,tt1
+            ) |> 
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "molecules", lg = FALSE)
 
-dd <- Surv(time = ttc$suivi, event = ttc$dcd)
-ddt <- survfit(dd ~ 1 , data = ttc)
-ggsurvplot(
-  ddt,
-  data = ttc,
-  risk.table = TRUE,
-  conf.int = TRUE,
-  palette = "jco",
-  xlab = "Time in months",
-  ylab = "Survival probability",
-  title = "Survie sans rechute",
-  subtitle = "Kaplan-Meier survival curve",
-  risk.table.y.text.col = TRUE,
-  risk.table.y.text = FALSE, 
-  break.x.by = 6,
-  xxlim = c(0, 36),
-    legend = "none",
-  surv.median.line = "hv"
-  #legend.labs = c("80-84", "85-89","=>90")
-) 
+```
+
+
+## Population entière
+
+### Traitement initial & caractéristiques des patients
+
+
+  
+```{r}
+#| label: tbl-desc
+#| tbl-cap: Initial Treatment
+
+tti |> 
+  dplyr::select(agec, tp53_status,igvh_status, cardio, renal_failure, 
+                ecog, score_cirs, , tt1) |> 
+  tbl_summary(
+    by = tt1,
+    percent = "row",
+    statistic = list(all_categorical() ~ "{n} ({p}%)"),
+    digits = all_categorical() ~ c(0, 1),
+    missing = "no"
+  ) |> 
+  add_p(test =ptest) |> 
+  bold_p() |>
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "tt1sfact")
+
+```
+
+La variable `Traitement initial` n'est pas renseignée pour trois patients.
+
+J'ai essayé de rechercher un effet *centre* mais il y a trop de centres
+possibles pour avoir un résultat. 
+
+```{r}
+#| label: fig-pyr
+#| fig-cap:  Age Structure
+
+tti |> 
+apyramid::age_pyramid(agec, sex,
+                      show_midpoint = FALSE) +  
+    labs(
+    title = "Age Structure",
+    x = "years"
+  ) +
+  theme_light() +
+  scale_fill_manual(values = c("pink", "lightblue")) +
+  scale_y_continuous(labels = c("Female","Male"), breaks = c(-30,30)) +
+  theme(
+    plot.title = element_text(size = 14, face = "bold"),
+    plot.subtitle = element_text(size = 12),
+    axis.title.x = element_text(size = 12),
+    axis.title.y = element_text(size = 12),
+    axis.text.x = element_text(size = 12),
+    axis.text.y = element_text(size = 12),
+    legend.position = "none"
+  )
+```
+
+
+### Analyse en régression
+
+Analyse multivariée en régression logistique ne prenant en compte que
+les  patients ayant reçu  venetoclax ou un BTK inhibitor en première
+ligne : une régression sur plus de deux classe est techniquement possible mais très difficile à interpréter.
+
+On prend en compte tous les facteurs ayant une p-value < 0,2 en analyse
+simple. Les effectifs pour le score ECOG ne sont assez importants pour pouvoir être pris en compte.
+
+```{r}
+#| label: tbl-princ1multi
+#| tbl-cap: Initial Treatment - Regression
+
+zz <- tti |> 
+  dplyr::filter(tt1 != "Other treatment") 
+
+glm(tt1 ~ age:ecog + renal_failure +
+           tp53_status,
+         data = zz,
+         family = "binomial") |> 
+  tbl_regression(exponentiate = TRUE) |> 
+     bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "desc2", lg = FALSE) 
+
+```
+
+L'âge et le statut  TP53 semblent avoir un lien avec le traitement initial
+(les patients mutés en TP 53 sont peu traités par venetoclax). 
+Les patients ayant été traités antérieurement par BTK inhibitor 
+ou en prem_ligne sont plus souvent traités par venetoclax en première ligne 
+après l'inclusion.
+
+### Initial Treatment and Relapse
+
+
+
+```{r}
+#| label: tbl-prem_ligne
+#| tbl-cap: Initial Treatment and Relapse
+
+
+rech <- tt |> 
+  dplyr::select(starts_with("if_relapse")) |> 
+  mutate_all(~ ifelse(!is.na(.), 1, 0))
+rechutx <- rowSums(rech, na.rm = TRUE)
+rechutx <- as.factor(ifelse(rechutx > 0, "Relapse", "No Relapse"))
+tt |> 
+  mutate(Relapse = rechutx) |> 
+  dplyr::select(Relapse,tt1) |>
+  tbl_summary(by = Relapse,
+              missing = "no",
+              percent = "column") |> 
+  add_p(test = ptest) |> 
+       bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "prem_lignettinit", lg = TRUE) 
+```
+
+
+
+### Diminution des doses
+
+```{r}
+#| label: tbl-diminution
+#| tbl-cap: Initial Treatment & Dose reduction
+
+nmois = c("06", 12, 18, 24, 30, 36, 42, 48)
+
+
+
+tting <- tti |> 
+  dplyr::filter(if_alive_treatment_m06 == "treatment ongoing") |> 
+  dplyr::select(starts_with("if_treatment_ongoing_dosage_reduction")) |> 
+  mutate(across(everything(), ~ ifelse(.x == "yes", 1, 0))) |>
+  mutate_all(~replace(., is.na(.), 0)) 
+ rechutx <- rowSums(tting, na.rm = TRUE) 
+ rechutx <- as.factor(ifelse(rechutx > 0, "yes", "no"))
+
+tti |> 
+   dplyr::filter(if_alive_treatment_m06 == "treatment ongoing") |> 
+  mutate(Dosage_reduction = rechutx) |> 
+  dplyr::select(Dosage_reduction,tt1) |>
+  tbl_summary(by = tt1) |> 
+  add_p(test = ptest) |> 
+       bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "diminution", lg = TRUE) 
   
 ```
 
-## Selon le traitement
+Sur ce petit échantillon le nombre de patients ayant du avoir leurs doses diminuées ne semble pas lié au traitement initial.
+
+
+### Interruption temporaire du traitement
+
 
 ```{r}
-#| label: fig-surv_rech_tt
-#| fig-cap: "Courbe de survie sans rechute vs traitement"
+#| label: tbl-stoptt
+#| tbl-cap: Temporary interruption of treatment
+
+itemp <- NULL
+
+int <- as.factor(ifelse(tti$if_alive_treatment_m06 == "off treatment" &
+               tti$if_alive_treatment_m12 == "treatment ongoing", "yes", "no"))
+aa <- tibble(int, id = tti$tt1) |> 
+  dplyr::filter(int == "yes") 
+itemp <- rbind(itemp, aa)
+
+int <- as.factor(ifelse(tti$if_alive_treatment_m12 == "off treatment" &
+               tti$if_alive_treatment_m18 == "treatment ongoing", "yes", "no"))
+aa <- tibble(int, id = tti$tt1) |> 
+  dplyr::filter(int == "yes") 
+itemp <- rbind(itemp, aa)
+
+int <- as.factor(ifelse(tti$if_alive_treatment_m18 == "off treatment" &
+               tti$if_alive_treatment_m24 == "treatment ongoing", "yes", "no"))
+aa <- tibble(int, id = tti$tt1) |> 
+  dplyr::filter(int == "yes") 
+itemp <- rbind(itemp, aa)
+
+int <- as.factor(ifelse(tti$if_alive_treatment_m24 == "off treatment" &
+               tti$if_alive_treatment_m30 == "treatment ongoing", "yes", "no"))
+aa <- tibble(int, id = tti$tt1) |> 
+  dplyr::filter(int == "yes") 
+itemp <- rbind(itemp, aa)
+
+int <- as.factor(ifelse(tti$if_alive_treatment_m30== "off treatment" &
+               tti$if_alive_treatment_m36 == "treatment ongoing", "yes", "no"))
+aa <- tibble(int, id = tti$tt1) |> 
+  dplyr::filter(int == "yes") 
+itemp <- rbind(itemp, aa)
+
+int <- as.factor(ifelse(tti$if_alive_treatment_m36 == "off treatment" &
+               tti$if_alive_treatment_m42 == "treatment ongoing", "yes", "no"))
+aa <- tibble(int, id = tti$tt1) |> 
+  dplyr::filter(int == "yes") 
+itemp <- rbind(itemp, aa)
 
 
-dd <- Surv(time = ttc$suivi, event = ttc$dcd2)
-ddt <- survfit(dd ~ tt1 , data = ttc)
-ggsurvplot(
-  ddt,
-  data = ttc,
-  risk.table = TRUE,
-  conf.int = FALSE,
-  pval = TRUE,
-  pval.method = TRUE,
-  palette = "jco",
-  xlab = "Time in months",
-  ylab = "Survival probability",
-  title = "Courbe de survie sans rechute vs traitement",
-  subtitle = "Kaplan-Meier survival curve",
-  risk.table.y.text.col = TRUE,
-  risk.table.y.text = FALSE, 
-  break.x.by = 6,
-  xlim = c(0, 36),
-  surv.median.line = "hv",
-  legend.title = "",
-  legend.labs = levels(tt$tt1)
-) 
+aa <- tibble(int, id= tti$tt1) |> 
+  dplyr::filter(int == "yes") 
+itemp <- rbind(itemp, aa)
+
+var_label(itemp$id) <- "Initial treatment" 
+
+itemp |> 
+  dplyr::select(id ) |>
+  tbl_summary() |> 
+       bold_labels() |> 
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "stoptt", lg = TRUE)
+
 ```
 
-## Selon la mutation TP53
+À noter la dernière interruption temporaire a eu lieu à 24 mois.
+
+### Toxicité
+
+On compte les arrêts de traitement liés à la toxicité
 
 ```{r}
-#| label: fig-surv_rech_tp53
-#| fig-cap: "Courbe de survie sans rechute 
-#| vs mutation TP53"
+#| label: tbl-toxic
+#| tbl-cap: Toxicity
 
-
-dd <- Surv(time = ttc$suivi, event = ttc$dcd2)
-ddt <- survfit(dd ~ tp53_status , data = ttc)
-ggsurvplot(
-  ddt,
-  data = ttc,
-  risk.table = TRUE,
-  conf.int = FALSE,
-  pval = TRUE,
-  pval.method = TRUE,
-  palette = "jco",
-  xlab = "Time in months",
-  ylab = "Survival probability",
-  title = "Courbe de survie sans rechute vs mutation TP53",
-  subtitle = "Kaplan-Meier survival curve",
-  risk.table.y.text.col = TRUE,
-  risk.table.y.text = FALSE, 
-  break.x.by = 6,
-  xlim = c(0, 36),
-  surv.median.line = "hv",
-  legend.title = "",
-  legend.labs = levels(tt$tp53_status)
-) 
+tting <- tt |> 
+  dplyr::select(starts_with("if_off_treatment_reason_for_treatment_discontinuation")) |> 
+  mutate(across(everything(), ~ ifelse(.x == "toxicity", 1, 0))) |>
+  mutate_all(~replace(., is.na(.), 0))
+ rechutx <- rowSums(tting, na.rm = TRUE) 
+ rechutx <- as.factor(ifelse(rechutx > 0, "yes", "no"))
+  
+tt |> 
+  mutate(toxicity = rechutx) |> 
+  dplyr::select(toxicity,tt1) |>
+  tbl_summary(by = tt1) |> 
+  add_p(test = ptest) |> 
+       bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "toxicite", lg = TRUE) 
+  
 ```
 
-## Selon le status OMS
+# première ligne vs rchute
+
+## Choix du traitement initial
 
 ```{r}
-#| label: fig-surv_rech_oms
-#| fig-cap: "Courbe de survie sans rechute vs
-#|  statut OMS"
+#| label: tbl-rech-choix
+#| tbl-cap: Choix du traitement initial
+
+
+tt |> 
+  dplyr::select(prem_ligne, tt1) |>
+  tbl_summary(by = prem_ligne, 
+              percent = "column") |> 
+  add_p(test = ptest) |> 
+       bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "rech-choix", lg = TRUE) 
+```
+
+Pas de différence significative pour le choix du traitement entre première ligne & prem_ligne. 
+
+## Population
+
+  
+```{r}
+#| label: tbl-rech-popu
+#| tbl-cap:  Population characteristics according to Relapse
+
+  tt |> 
+  dplyr::select(agec,tp53_status,igvh_status, cardio, renal_failure, 
+       ecog, score_cirs, prem_ligne,tt1) |> 
+ tbl_summary(missing = "no",
+             by = prem_ligne,
+             
+              statistic = stt,
+              sort = all_categorical() ~ "frequency") |> 
+   bold_labels() |> 
+  add_overall(col_label = "**Total**  \nN = {style_number(N)}",) |> 
+  add_p() |>
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "ech-popu", lg = TRUE) 
+```
+
+Les patients en première ligne sont plus souvent porteurs de la mutation IGVH.
+
+# Courbes de survie
+
+Comme les courbes de survies n'atteignent pas la médiane, le calcul de celle ci est impossible.
+
+```{r}
+#| label: prepa_courbes
+
+
+
+dates <- tti |> 
+  dplyr::select(starts_with("date_follow"),date_death) 
+
+dmax <-  apply(dates, 1, max, na.rm=TRUE)
+dmax <- ymd(dmax)
+suivi <- as.numeric(dmax - tti$date_inclusion_visite)/30.42
+dcd <- ifelse(is.na(tti$date_death), 1, 2)
+
+ttsurv <- Surv(suivi, dcd)
+
+```
+
+## Courbe globale
+
+```{r}
+#| label: fig-survie
+#| fig-cap: Overall survival curve
 #| fig-asp: 1
 
-dd <- Surv(time = ttc$suivi, event = ttc$dcd2)
-ddt <- survfit(dd ~ ecog  , data = ttc)
-ggsurvplot(
-  ddt,
-  data = ttc,
+fsurv <- survfit(ttsurv~1 , data = tt)
+medsurv <- meds(fsurv$time)
+
+ggsurvplot(fsurv,
+           palette = "jama",
+           risk.table = FALSE,
+           surv.median.line = "h",
+ggtheme=theme_grey(),
+           xlab = "Time in months"
+           )
+```
+
+La médiane de suivi est de `r medsurv` mois.
+
+## Courbe prem_ligne vs première ligne
+
+```{r}
+#| label: fig-survie2
+#| fig-cap: Survival curve according to Relapse or not
+#| fig-asp: 1
+
+
+fsurv <- survfit(ttsurv~prem_ligne , data = tt)
+ggsurvplot(fsurv,
+  palette = "jama",
+  conf.int = TRUE,  
+  pval = TRUE,           
   risk.table = TRUE,
-  conf.int = TRUE,
-  pval = TRUE,
-  pval.method = TRUE,
-  palette = "jco",
+  legend.labs = 
+    c("First-line treatment", "Relapse"),
+  risk.table.height = 0.3,
   xlab = "Time in months",
-  ylab = "Survival probability",
-  title = "Courbe de survie sans rechute vs ECOG",
-  subtitle = "Kaplan-Meier survival curve",
-  risk.table.y.text.col = TRUE,
-  risk.table.y.text = FALSE, 
-  break.x.by = 6,
-  xlim = c(0, 36),
+  ggtheme=theme_minimal()) 
+```
+
+
+## Courbe traitement initial
+
+```{r}
+#| label: fig-survie3
+#| fig-cap: Survival curve according to initial treatment
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurv~tt1 , data = tt)
+ggsurvplot(fsurv,
+  palette = "jama",
+  conf.int = FALSE,  
   surv.median.line = "hv",
-  legend.title = "ECOG",
-  legend.labs = levels(tt$ecog)
-) 
+  pval = TRUE,
+    legend.labs = levels(tti$tt1),
+  risk.table = TRUE,
+  risk.table.height = 0.3,
+  xlab = "Time in months") 
 ```
-# Devenir
+
+
+## Courbe traitement Âge
 
 ```{r}
-#| label: evol1
-#| tbl-cap: Évolution 
+#| label: fig-survie4
+#| fig-cap: Survival curve according to age 
+#| fig-asp: 1
 
-tti |> 
-  dplyr::select(starts_with("if_alive_disease_Status")) |>
-  pivot_longer(cols = everything(), names_to =  "Month",
-values_to = "Status") |> 
-  mutate(Status = as.factor(Status)) |>
-  drop_na(Status) |>
-  mutate(Month =   fct_recode(Month,
-    "M6" = "if_alive_disease_status_m06",
-    "M12" = "if_alive_disease_status_m12",
-    "M18" = "if_alive_disease_status_m18",
-    "M24" = "if_alive_disease_status_m24",
-    "M30" = "if_alive_disease_status_m30",
-    "M36" = "if_alive_disease_status_m36",
-    "M42" = "if_alive_disease_status_m42"
-  )) |> 
-  tbl_cross(row = Month, col = Status, 
-            percent = "row",
-            margin = NULL) |> 
-    bold_labels() |> 
- gexptabph(exp = expx, nomfich = classeur,
-            nomsheet = "rechute", lg = TRUE)
+fsurv <- survfit(ttsurv~agec , data = tt)
+ggsurvplot(fsurv,
+  palette = "jama",
+  conf.int = FALSE,  
+  pval = TRUE,
+      legend.labs = 
+    c("80-84", "85-89", "90 & +"),
+  risk.table = TRUE,
+  risk.table.height = 0.3,
+  xlab = "Time in months") 
 ```
-
-## À 12 mois vs traitement initial
-
-```{r}
-#| label: tbl-m12-tt
-#| tbl-cap: Devenir à 12 mois vs traitement initial
-
-
-tti |> 
-  dplyr::select(tt1,if_alive_disease_status_m12) |> 
-  tbl_summary(by = tt1, 
-              missing = "no") |> 
-  add_p() |>
-  add_n() |> 
-    bold_p() |>
-   modify_header(label = " ") |>
-  bold_labels() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "m12-tt", lg = TRUE)
-```
-
-
-
-
-
-# Réduction de dose
-
-```{r}
-#| label: reduction
-#| tbl-cap: Réduction de doses
-
-tt |> 
-  dplyr::select(starts_with("if_treatment_ongoing_dosage_reduction")) |>
-  pivot_longer(cols = everything(), names_to = "variable",
-               values_to = "Dose reduction") |>
-  mutate(`Dose reduction` = as.factor(`Dose reduction`)) |>
-  drop_na(`Dose reduction`) |>
-  mutate(Month =   fct_recode(variable,
-    "M6" = "if_treatment_ongoing_dosage_reduction_m06",
-    "M12" = "if_treatment_ongoing_dosage_reduction_m12",
-    "M18" = "if_treatment_ongoing_dosage_reduction_m18",
-    "M24" = "if_treatment_ongoing_dosage_reduction_m24",
-    "M30" = "if_treatment_ongoing_dosage_reduction_m30",
-    "M36" = "if_treatment_ongoing_dosage_reduction_m36",
-    "M42" = "if_treatment_ongoing_dosage_reduction_m42",
-    "M48" = "if_treatment_ongoing_dosage_reduction_m48"
-  )) |> 
-  tbl_cross(row = Month, col = `Dose reduction`, 
-            percent = "row",
-            margin = NULL) |> 
-    bold_labels() |> 
- gexptabph(exp = expx, nomfich = classeur,
-            nomsheet = "reduc", lg = TRUE)
-```
-
-
-## Selon le traitement initial
-
-```{r}
-#| label: reduction_tt1
-#| tbl-cap: Réduction de doses vs traitement initial
-tti |> 
-  dplyr::select(starts_with("if_treatment_ongoing_dosage_reduction")) |> 
-  mutate(across(everything(), ~ ifelse(. == "yes", 1, 0))) |> 
-  rowwise() |> 
-  mutate(red = sum(c_across(1:8), na.rm = TRUE)) |> 
-  ungroup() |> 
-  mutate(red = ifelse(red > 0, "yes", "no")) |>
-  mutate(tt1 = tti$tt1) |> 
-  dplyr::select(tt1,red) |> 
-  tbl_summary(
-    by = red) |> 
-  add_p() |>
-  add_n() |> 
-    add_ci( pattern = "{stat} [{ci}]")  |>
-    bold_p() |>
-   modify_header(label = " ") |>
-  bold_labels() |> 
-  modify_spanning_header(c("stat_1", "stat_2") ~ "**Dosage reduction**") |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "reduction_tt1", lg = TRUE)
-```
-
-# Compléments
-
-**Réponses à  la demande du 20/11**
-
-```{r}
-#| label: tbl-tt2
-#| tbl-cap: Traitements de première ligne
-
-tt |> 
-  tbl_cross(type_treatment_1,tt1,
-            missing = "no") |> 
-  bold_labels() |> 
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "tt2", lg = TRUE)
-```
-
-## Courbes de survie
-
-La première courbe ne prend en compte que la mortalité. 
-Pour toutes les autres le décès & la rechute ont été pris comme censure.
-IL s'agit donc de la survie sans rechute. Les courbes ne concernent que les patients en première ligne de traitement à l'inclusion.
-
-
-Toutes les courbes de survie ont été refaites.
 
