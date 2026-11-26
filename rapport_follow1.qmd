@@ -39,6 +39,12 @@ stt <- list(
   all_continuous() ~ "{mean} ± {sd}",
   all_categorical() ~ "{n}/{N} ({p}%)"
 )
+
+tti <- tt |> 
+  dplyr::filter(prem_ligne == "First line") 
+
+ttr <- tt |> 
+  dplyr::filter(prem_ligne != "First line") 
 ```
 
 \bigskip
@@ -107,21 +113,16 @@ tt |>
 #| label: fig-qualsuivi
 #| fig-cap: Number of patients followed
 
-aa <- tt |>
+zz<- tt |>
   dplyr::select(starts_with("patient_status")) |> 
   pivot_longer(cols = everything(), names_to = "month", values_to = "n") |>
   mutate(month = as.factor(month)) |>
-  drop_na() 
- zz <- aa |> 
+  drop_na() |> 
    group_by(month) |> 
-   summarise(n = n()) 
- zz <-  rbind(zz, c("patient_status_m48", 0))  |> 
-   mutate(n = as.numeric(n)) 
- 
- m0 <- c("00",211) 
- zz <- rbind(m0,zz) |> 
-   mutate(n = as.numeric(n)) 
- 
+   summarise(n = n()) |> 
+   mutate(n = as.numeric(n)) |> 
+   add_row(month = "Inclusion", n = 211, .before = 1)
+
 zz |> 
 mutate(month = paste0("M ", c("0","6",12,18,24,30,36,42,48))) |> 
   ggplot() +
@@ -145,96 +146,58 @@ mutate(month = paste0("M ", c("0","6",12,18,24,30,36,42,48))) |>
 
 ```
 
+# Molécules
 
-\begin{notebox}[Attention !]
-Il n'y a aucune donnée à M 48.
-\end{notebox}
-
-
-## Analyse factorielle
-
-\begin{notebox}[Attention !]
-L'analyse factorielle est uniquement descriptive. Aucun test n'est pratiqué. 
-\end{notebox}
-
-
-les scores CIRS & ECOG ainsi que le status IGVH n'ont été renseignés que pour un patient sur deux & ne sont donc pas utilisables. 
+## Total
 
 ```{r}
-#| label: facto_prepa
+#| label: tbl-mol1
+#| tbl-cap: Molécules utilisées (total)
 
-ttn <- tt |> 
-  dplyr::select(sex,
-                initial_diagnosis:performance_status_ecog, rechute,
-                tp53_status:igvh_status,cardio: renal_failure,
-                any_other_comorbidity,famille
-) |> 
-  dplyr::select(!starts_with("date")) |> 
-    mutate(performance_status_ecog = fct_recode(performance_status_ecog,
-    "ECOG 3" = "3",
-    "ECOG 0 - 2" = "0, 1, 2"
-  ))
-
-#nn <- estim_ncp(ttn)
-tta <- imputeMCA(ttn, ncp = 0)
-ttn <- tta$completeObs
-
-rtt <- MCA(ttn, 
-           graph = FALSE)
+tt |> 
+  dplyr::select(tt1, type_treatment_1) |>
+  tbl_cross(
+    col = tt1,
+    row = type_treatment_1
+  ) |> 
+     bold_labels() |>
+       modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "mol1", lg = TRUE)
 ```
+
+## Première ligne
 
 ```{r}
-#| label: fig-facto-var
-#| fig-cap: Variance expliquée par axe
+#| label: tbl-mol2
+#| tbl-cap: Molécules utilisées (première ligne)
 
-rtt |> 
-fviz_screeplot(addlabels = TRUE, ylim = c(0, 10))
+tti |> 
+  dplyr::select(tt1, type_treatment_1) |>
+  tbl_cross(
+    col = tt1,
+    row = type_treatment_1
+  ) |> 
+     bold_labels() |>
+       modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "mol2", lg = TRUE)
 ```
 
-Les graphiques suivants sont à interpréter avec prudence, les axes
-représentés n'expliquant que 17 % de la variance totale. 
+## Rechute
 
 ```{r}
-#| label: fig-factovar
-#| fig-cap: analyse factorielle (MCA) - variables
+#| label: tbl-mol3
+#| tbl-cap: Molécules utilisées (rechute)
 
-fviz_mca_var(rtt,
-           repel = TRUE,
-           col.var = "cos2",
-            select.var = list(contrib = 20),
-           gradient.cols = c("#00AFBB", "#E7B800", "#FC4E07"),
-           ggtheme = theme_minimal()
-)
+ttr |> 
+  dplyr::select(tt1, type_treatment_1) |>
+  tbl_cross(
+    col = tt1,
+    row = type_treatment_1
+  ) |> 
+     bold_labels() |>
+       modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "mol3", lg = TRUE)
 ```
-
-```{r}
-#| label: fig-factocasigvh
-#| fig-cap: analyse factorielle (MCA) - IGVH
-
-fviz_mca_ind(rtt,
-           repel = TRUE,
-           geom = "point",
-           habillage = "igvh_status",
-           ggtheme = theme_minimal()
-)
-```
-
-```{r}
-#| label: fig-factoecog
-#| fig-cap: analyse factorielle (MCA) - ECOG
-
-fviz_mca_ind(rtt,
-           repel = TRUE,
-           geom = "point",
-           habillage = "performance_status_ecog",
-           ggtheme = theme_minimal()
-)
-```
-
-Les principaux facteurs permettant de  distinguer les patients sont les
-cormobidités & le score ECOG, les marqueurs immunitaires ne semblent pas discriminants. À noter
-que le traitement initial ne semble pas être un facteur discriminant. 
-
 
 # Avant l'inclusion
 
@@ -243,7 +206,7 @@ que le traitement initial ne semble pas être un facteur discriminant.
 #| tbl-cap: Treatments before inclusion
 
 tt |> 
-  dplyr::select(rechute) |>
+  dplyr::select(prem_ligne) |>
   tbl_summary(missing = "no",
               statistic = stt,
               sort = all_categorical() ~ "frequency") |> 
@@ -252,44 +215,27 @@ tt |>
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "ant1", lg = TRUE)
 ```
 
-```{r}
-#| label: tbl-ant2
-#| tbl-cap: Treatments before inclusion - Patient characteristics
-
-tt |> 
-  dplyr::filter(tt_ant == "yes") |>
-  mutate(status = factor(status)) |>
-  dplyr::select(nb_lines_ant, status) |>
-  tbl_summary(missing = "no",
-              statistic = stt,
-              sort = all_categorical() ~ "frequency") |> 
-   bold_labels() |>
-       modify_header(label ~ " ") |>
-  pexptabph(exp = expx, nomfich = classeur , nomsheet = "ant2", lg = TRUE)
-```
-
-
 
 # Critère principal 
 
-Les diverses molécules utilisées sont regroupées par familles selon la classification suivante : 
+Les diverses molécules utilisées sont regroupées par tt1s selon la classification suivante : 
 
 
 
 
 ```{r}
-#| label: tbl-familles
+#| label: tbl-tt1s
 #| tbl-cap: Initial Teatment - Molecules by family vs relapse or first line
 
 tt |> 
-  dplyr::select(famille, rechute) |> 
-  tbl_summary(sort = all_categorical() ~ "frequency", by = rechute) |> 
+  dplyr::select(tt1, prem_ligne) |> 
+  tbl_summary(sort = all_categorical() ~ "frequency", by = prem_ligne) |> 
   add_overall(col_label = "**Total**  \nN = {style_number(N)}",) |>
   add_p(test = ptest) |>
   bold_p() |>
    bold_labels() |>
        modify_header(label ~ " ") |>
-  pexptabph(exp = expx, nomfich = classeur , nomsheet = "familles", lg = TRUE)
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "tt1s", lg = TRUE)
 
 ```
 
@@ -301,14 +247,16 @@ tt |>
 
   
 ```{r}
-#| label: tbl-desc
-#| tbl-cap: Initial Treatment
+#| label: tbl-desc1
+#| tbl-cap: risk factors according to initial treatment (total)
 
 tt |> 
-  dplyr::select(agec, tp53_status,igvh_status, cardio, renal_failure, 
-                performance_status_ecog, score_cirs, rechute, nb_lines_ant, status,famille) |> 
+  dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog, 
+                tp53_status,igvh_status, cardio, renal_failure,
+                clearc, fit, cardiac_arrythmia, ischemic_heart_disease,
+                hypertension,stroke, tt1, ) |> 
   tbl_summary(
-    by = famille,
+    by = tt1,
     statistic = list(all_categorical() ~ "{n} ({p}%)"),
     digits = all_categorical() ~ c(0, 1)
   ) |> 
@@ -316,12 +264,55 @@ tt |>
   bold_p() |>
    bold_labels() |>
        modify_header(label ~ " ") |>
-  gexptabph(exp = expx, nomfich = classeur , nomsheet = "famillesfact")
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "desc1")
 
 ```
 
-La variable `Traitement initial` n'est pas renseignée pour trois patients.
+```{r}
+#| label: tbl-desc2
+#| tbl-cap: risk factors according to initial treatment (intial treatment)
 
+tti |> 
+dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog, 
+                tp53_status,igvh_status, cardio, renal_failure,
+                clearc, fit, cardiac_arrythmia, ischemic_heart_disease,
+                hypertension,stroke, tt1, ) |> 
+  tbl_summary(
+    by = tt1,
+    statistic = list(all_categorical() ~ "{n} ({p}%)"),
+    digits = all_categorical() ~ c(0, 1)
+  ) |> 
+  add_p(test =ptest) |> 
+  bold_p() |>
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "desc2")
+
+```
+
+
+
+```{r}
+#| label: tbl-desc3
+#| tbl-cap: risk factors according to initial treatment (Relapse
+
+ttr|> 
+dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog, 
+                tp53_status,igvh_status, cardio, renal_failure,
+                clearc, fit, cardiac_arrythmia, ischemic_heart_disease,
+                hypertension,stroke, tt1, ) |> 
+  tbl_summary(
+    by = tt1,
+    statistic = list(all_categorical() ~ "{n} ({p}%)"),
+    digits = all_categorical() ~ c(0, 1)
+  ) |> 
+  add_p(test =ptest) |> 
+  bold_p() |>
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "desc3")
+
+```
 J'ai essayé de rechercher un effet *centre* mais il y a trop de centres
 possibles pour avoir un résultat. 
 
@@ -362,13 +353,14 @@ simple. Les effectifs pour le score ECOG ne sont assez importants pour pouvoir �
 
 ```{r}
 #| label: tbl-princ1multi
-#| tbl-cap: Initial Treatment - Regression
+#| tbl-cap: Initial Treatment - Regression (total)
 
 zz <- tt |> 
-  dplyr::filter(famille != "Other treatment") 
+  dplyr::filter(tt1 != "Other treatment") 
 
-glm(famille ~ age +  
-           tp53_status + status,
+glm(tt1 ~ prem_ligne+ agec + cardiac_arrythmia +
+    + cirsc+ ecog +
+           tp53_status , 
          data = zz,
          family = "binomial") |> 
   tbl_regression(exponentiate = TRUE) |> 
@@ -382,7 +374,7 @@ glm(famille ~ age +
 L'âge et le statut  TP53 semblent avoir un lien avec le traitement initial
 (les patients mutés en TP 53 sont peu traités par venetoclax). 
 Les patients ayant été traités antérieurement par BTK inhibitor 
-ou en rechute sont plus souvent traités par venetoclax en première ligne 
+ou en première_ligne sont plus souvent traités par venetoclax en première ligne 
 après l'inclusion.
 
 ### Initial Treatment and Relapse
@@ -390,7 +382,7 @@ après l'inclusion.
 
 
 ```{r}
-#| label: tbl-rechute
+#| label: tbl-prem_ligne
 #| tbl-cap: Initial Treatment and Relapse
 
 
@@ -401,7 +393,7 @@ rechutx <- rowSums(rech, na.rm = TRUE)
 rechutx <- as.factor(ifelse(rechutx > 0, "Relapse", "No Relapse"))
 tt |> 
   mutate(Relapse = rechutx) |> 
-  dplyr::select(Relapse,famille) |>
+  dplyr::select(Relapse,tt1) |>
   tbl_summary(by = Relapse,
               missing = "no",
               percent = "column") |> 
@@ -409,7 +401,7 @@ tt |>
        bold_labels() |> 
   bold_p() |>
    modify_header(label ~ " ") |>
-  pexptabph(exp = expx, nomfich = classeur , nomsheet = "rechutettinit", lg = TRUE) 
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "prem_lignettinit", lg = TRUE) 
 ```
 
 
@@ -435,8 +427,8 @@ tting <- tt |>
 tt |> 
    dplyr::filter(if_alive_treatment_m06 == "treatment ongoing") |> 
   mutate(Dosage_reduction = rechutx) |> 
-  dplyr::select(Dosage_reduction,famille) |>
-  tbl_summary(by = famille) |> 
+  dplyr::select(Dosage_reduction,tt1) |>
+  tbl_summary(by = tt1) |> 
   add_p(test = ptest) |> 
        bold_labels() |> 
   bold_p() |>
@@ -459,42 +451,42 @@ itemp <- NULL
 
 int <- as.factor(ifelse(tt$if_alive_treatment_m06 == "off treatment" &
                tt$if_alive_treatment_m12 == "treatment ongoing", "yes", "no"))
-aa <- tibble(int, id = tt$famille) |> 
+aa <- tibble(int, id = tt$tt1) |> 
   dplyr::filter(int == "yes") 
 itemp <- rbind(itemp, aa)
 
 int <- as.factor(ifelse(tt$if_alive_treatment_m12 == "off treatment" &
                tt$if_alive_treatment_m18 == "treatment ongoing", "yes", "no"))
-aa <- tibble(int, id = tt$famille) |> 
+aa <- tibble(int, id = tt$tt1) |> 
   dplyr::filter(int == "yes") 
 itemp <- rbind(itemp, aa)
 
 int <- as.factor(ifelse(tt$if_alive_treatment_m18 == "off treatment" &
                tt$if_alive_treatment_m24 == "treatment ongoing", "yes", "no"))
-aa <- tibble(int, id = tt$famille) |> 
+aa <- tibble(int, id = tt$tt1) |> 
   dplyr::filter(int == "yes") 
 itemp <- rbind(itemp, aa)
 
 int <- as.factor(ifelse(tt$if_alive_treatment_m24 == "off treatment" &
                tt$if_alive_treatment_m30 == "treatment ongoing", "yes", "no"))
-aa <- tibble(int, id = tt$famille) |> 
+aa <- tibble(int, id = tt$tt1) |> 
   dplyr::filter(int == "yes") 
 itemp <- rbind(itemp, aa)
 
 int <- as.factor(ifelse(tt$if_alive_treatment_m30== "off treatment" &
                tt$if_alive_treatment_m36 == "treatment ongoing", "yes", "no"))
-aa <- tibble(int, id = tt$famille) |> 
+aa <- tibble(int, id = tt$tt1) |> 
   dplyr::filter(int == "yes") 
 itemp <- rbind(itemp, aa)
 
 int <- as.factor(ifelse(tt$if_alive_treatment_m36 == "off treatment" &
                tt$if_alive_treatment_m42 == "treatment ongoing", "yes", "no"))
-aa <- tibble(int, id = tt$famille) |> 
+aa <- tibble(int, id = tt$tt1) |> 
   dplyr::filter(int == "yes") 
 itemp <- rbind(itemp, aa)
 
 
-aa <- tibble(int, id= tt$famille) |> 
+aa <- tibble(int, id= tt$tt1) |> 
   dplyr::filter(int == "yes") 
 itemp <- rbind(itemp, aa)
 
@@ -528,8 +520,8 @@ tting <- tt |>
   
 tt |> 
   mutate(toxicity = rechutx) |> 
-  dplyr::select(toxicity,famille) |>
-  tbl_summary(by = famille) |> 
+  dplyr::select(toxicity,tt1) |>
+  tbl_summary(by = tt1) |> 
   add_p(test = ptest) |> 
        bold_labels() |> 
   bold_p() |>
@@ -538,7 +530,7 @@ tt |>
   
 ```
 
-# première ligne vs rechute
+# première ligne vs prem_ligne
 
 ## Choix du traitement initial
 
@@ -547,8 +539,8 @@ tt |>
 #| tbl-cap: Choix du traitement initial
 
 tt |> 
-  dplyr::select(rechute, famille) |>
-  tbl_summary(by = rechute, 
+  dplyr::select(prem_ligne, tt1) |>
+  tbl_summary(by = prem_ligne, 
               percent = "column") |> 
   add_p(test = ptest) |> 
        bold_labels() |> 
@@ -557,7 +549,7 @@ tt |>
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "rech-choix", lg = TRUE) 
 ```
 
-Pas de différence significative pour le choix du traitement entre première ligne & rechute. 
+Pas de différence significative pour le choix du traitement entre première ligne & prem_ligne. 
 
 ## Population
 
@@ -568,9 +560,9 @@ Pas de différence significative pour le choix du traitement entre première lig
 
   tt |> 
   dplyr::select(agec,tp53_status,igvh_status, cardio, renal_failure, 
-       performance_status_ecog, score_cirs, rechute,famille) |> 
+       ecog, score_cirs, prem_ligne,tt1) |> 
  tbl_summary(missing = "no",
-             by = rechute,
+             by = prem_ligne,
              
               statistic = stt,
               sort = all_categorical() ~ "frequency") |> 
@@ -593,12 +585,36 @@ Comme les courbes de survies n'atteignent pas la médiane, le calcul de celle ci
 
 
 
+dates <- tti |> 
+  dplyr::select(starts_with("date_follow"),date_death) 
+
+dmax <-  apply(dates, 1, max, na.rm=TRUE)
+dmax <- ymd(dmax)
+suivi <- as.numeric(dmax - tti$date_inclusion)/30.42
+dcd <- ifelse(is.na(tti$date_death), 1, 2)
+
+ttisurv <- Surv(suivi, dcd)
+
+ttr <- tt |> 
+dplyr::filter(prem_ligne != "First line") 
+dates <- ttr |>
+  dplyr::select(starts_with("date_follow"),date_death) 
+
+dmax <-  apply(dates, 1, max, na.rm=TRUE)
+dmax <- ymd(dmax)
+suivi <- as.numeric(dmax - ttr$date_inclusion)/30.42
+dcd <- ifelse(is.na(ttr$date_death), 1, 2)
+
+ttrsurv <- Surv(suivi, dcd)
+
+
+
 dates <- tt |> 
   dplyr::select(starts_with("date_follow"),date_death) 
 
 dmax <-  apply(dates, 1, max, na.rm=TRUE)
 dmax <- ymd(dmax)
-suivi <- as.numeric(dmax - tt$date_inclusion_visite)/30.42
+suivi <- as.numeric(dmax - tt$date_inclusion)/30.42
 dcd <- ifelse(is.na(tt$date_death), 1, 2)
 
 ttsurv <- Surv(suivi, dcd)
@@ -609,7 +625,7 @@ ttsurv <- Surv(suivi, dcd)
 
 ```{r}
 #| label: fig-survie
-#| fig-cap: Overall survival curve
+#| fig-cap: Overall survival curve 
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurv~1 , data = tt)
@@ -626,15 +642,16 @@ ggtheme=theme_grey(),
 
 La médiane de suivi est de `r medsurv` mois.
 
-## Courbe rechute vs première ligne
+## Courbe première ligne vs rechute
 
 ```{r}
 #| label: fig-survie2
 #| fig-cap: Survival curve according to Relapse or not
 #| fig-asp: 1
+#| eval: false
 
 
-fsurv <- survfit(ttsurv~rechute , data = tt)
+fsurv <- survfit(ttsurv~prem_ligne , data = tt)
 ggsurvplot(fsurv,
   palette = "jama",
   conf.int = TRUE,  
@@ -650,18 +667,39 @@ ggsurvplot(fsurv,
 
 ## Courbe traitement initial
 
+### Première ligne
+
 ```{r}
-#| label: fig-survie3
-#| fig-cap: Survival curve according to initial treatment
+#| label: fig-survie3i
+#| fig-cap: Survival curve according to initial treatment (first line)
 #| fig-asp: 1
 
-fsurv <- survfit(ttsurv~famille , data = tt)
+fsurv <- survfit(ttisurv~tt1 , data = tti)
 ggsurvplot(fsurv,
   palette = "jama",
   conf.int = FALSE,  
   surv.median.line = "hv",
   pval = TRUE,
-    legend.labs = levels(tt$famille),
+    legend.labs = levels(tt$tt1),
+  risk.table = TRUE,
+  risk.table.height = 0.3,
+  xlab = "Time in months") 
+```
+
+### Rechute
+
+```{r}
+#| label: fig-survie3r
+#| fig-cap: Survival curve according to initial treatment (relapse)
+#| fig-asp: 1
+
+fsurv <- survfit(ttrsurv~tt1 , data = ttr)
+ggsurvplot(fsurv,
+  palette = "jama",
+  conf.int = FALSE,  
+  surv.median.line = "hv",
+  pval = TRUE,
+    legend.labs = levels(tt$tt1),
   risk.table = TRUE,
   risk.table.height = 0.3,
   xlab = "Time in months") 
@@ -672,13 +710,14 @@ ggsurvplot(fsurv,
 
 ```{r}
 #| label: fig-survie4
-#| fig-cap: Survival curve according to age 
+#| fig-cap: Survival curve according to age (first line)
 #| fig-asp: 1
 
-fsurv <- survfit(ttsurv~agec , data = tt)
+fsurv <- survfit(ttisurv~agec , data = tti)
 ggsurvplot(fsurv,
   palette = "jama",
   conf.int = FALSE,  
+    surv.median.line = "hv",
   pval = TRUE,
       legend.labs = 
     c("80-84", "85-89", "90 & +"),
