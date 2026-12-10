@@ -25,6 +25,8 @@ tt <- read_ods("datas/FOLLOW.ods", sheet = 1, na = nn) |>
   mutate(date_naiss = dmy(paste0("15/", month_birth, "/", year_birth))) |>
   mutate(age = round(as.numeric(date_inclusion - date_naiss) / 365.25, 0)) |>
   relocate(age, .after = "sex") |>
+  rename(id = patient) |>
+  mutate(id = as.factor(id)) |>
   dplyr::filter(age > 79) |>
   mutate(agec = cut(age, c(00, 84, 89, 100),
     labels = c("80-84", "85-89", "> 89")
@@ -81,24 +83,115 @@ tt <- tt |>
   mutate(tt1 = fct_relevel(tt1, "BTKi", "venetoclax", "Other treatment")) |>
   dplyr::select(!if_other_explain) |>
   mutate(tt1 = as.factor(tt1)) |>
-  mutate(cirsc = ifelse(score_cirs> 6, "High", "Low")) |>
-  mutate(clear = case_when (
+  mutate(cirsc = ifelse(score_cirs > 6, "High", "Low")) |>
+  mutate(clear = case_when(
     is.na(clearance_ckd_epi) ~ clearance_mdrd,
     .default = clearance_ckd_epi
   )) |>
-  mutate(clear = case_when (
+  mutate(clear = case_when(
     is.na(clear) ~ clearance_cockroft,
-    .default = clear)) |>
-  mutate(clearc = ifelse(clear<70, "anormal", "normal")) |>
+    .default = clear
+  )) |>
+  mutate(clearc = ifelse(clear < 70, "anormal", "normal")) |>
   mutate(fit = case_when(
     cirsc == "High" | clearc == "anormal" ~ "unfit",
     cirsc == "Low" & clearc == "normal" ~ "fit",
-    .default = NA))
+    .default = NA
+  ))
 
 var_label(tt$tt1) <- "Initial treatment"
-
-
+var_label(tt$ecog) <- "ECOG performance status"
 #
-save(tt, file = "datas/follow.RData")
+#------------------------------------------------------
+#   QdV
+#-------------------------------------------------------
+qdv <- read_ods("datas/qdv.ods", sheet = 1) |>
+  clean_names() |>
+  mutate(across(is.character, as.factor)) |>
+  mutate(id = as.factor(id)) |>
+  mutate(across(starts_with("date"), mdy))
+#
+zz <- tt |>
+  dplyr::select(id, tt1, date_inclusion, prem_ligne, agec)
+
+qdv <- qdv |>
+  left_join(zz, by = "id") |>
+  drop_na(date_inclusion) |>
+  mutate(id = fct_drop(id)) |>
+  mutate(mm = floor(as.numeric(date_quest - date_inclusion) / 30.5)) |>
+  mutate(mois = case_when(
+    mm <= 0 ~ "Inclusion",
+    mm >= 3 & mm <= 8 ~ "6 mois",
+    mm > 8 & mm <= 15 ~ "12 mois",
+    mm > 15 & mm <= 21 ~ "18 mois",
+    mm > 21 & mm <= 27 ~ "24 mois",
+    mm > 27 & mm <= 33 ~ "30 mois",
+    mm > 33 & mm <= 39 ~ "36 mois",
+    mm > 39 & mm <= 45 ~ "42 mois",
+    .default = NULL
+  )) |>
+  mutate(mois = as_factor(mois)) |>
+  mutate(n = 1:675) |>
+  ## Réordonnancement de qdv$mois
+  mutate(mois = fct_relevel(
+    mois,
+    "Inclusion", "6 mois", "12 mois", "18 mois", "24 mois", "30 mois",
+    "36 mois", "42 mois"
+  )) |>
+  ## Réordonnancement de qdv$mobilite
+  mutate(mobilite = fct_relevel(
+    mobilite,
+    "Je n'ai aucun problème pour me déplacer à pied", "J'ai des problèmes légers pour me déplacer à pied",
+    "J'ai des problèmes modérés pour me déplacer à pied", "J'ai des problèmes sévères pour me déplacer à pied",
+    "Je suis incapable de me déplacer à pied"
+  )) |>
+  ## Réordonnancement de qdv$autonomie
+  mutate(autonomie = fct_relevel(
+    autonomie,
+    "Je n'ai aucun problème pour me laver ou m'habiller tout(e) seul(e)",
+    "J'ai des problèmes légers pour me laver ou m'habiller tout(e) seul(e)",
+    "J'ai des problèmes modérés pour me laver ou m'habiller tout(e) seul(e)",
+    "J'ai des problèmes sévères pour me laver ou m'habiller tout(e) seul(e)",
+    "Je suis incapable de me laver ou m'habiller tout(e) seul(e)"
+  )) |>
+  ## Réordonnancement de qdv$activites
+  mutate(activites = fct_relevel(
+    activites,
+    "Je n'ai aucun problème pour accomplir mes activités courantes",
+    "J'ai des problèmes légers pour accomplir mes activités courantes",
+    "J'ai des problèmes modérés pour accomplir mes activités courantes",
+    "J'ai des problèmes sévères pour accomplir mes activités courantes",
+    "Je suis incapable d'accomplir mes activités courantes"
+  )) |>
+  ## Réordonnancement de qdv$douleurs
+  mutate(douleurs = fct_relevel(
+    douleurs,
+    "Je n'ai ni douleur ni gêne", "J'ai des douleurs ou une gêne légère(s)",
+    "J'ai des douleurs ou une gêne modérée(s)", "J'ai des douleurs ou une gêne sévère(s)",
+    "J'ai des douleurs ou une gêne extrême(s)"
+  )) |>
+  ## Réordonnancement de qdv$anxiete
+  mutate(anxiete = fct_relevel(
+    anxiete,
+    "Je ne suis ni anxieux(se) ni déprimé(e)", "Je suis légèrement anxieux(se) ou déprimé(e)",
+    "Je suis modérément anxieux(se) ou déprimé(e)", "Je suis sévêrement anxieux(se) ou déprimé(e)",
+    "Je suis extrêmement anxieux(se) ou déprimé(e)"
+  ))
+
+qdv <- qdv |>
+  mutate(qdv = as.factor(if_else(en < 70, "Poor", "Good")))
+aa <- qdv |>
+  dplyr::filter(mois == "Inclusion") |>
+  dplyr::select(id, en, qdv)
+tt <- tt |>
+  left_join(aa, by = "id")
+
+var_label(qdv$qdv) <- "Quality of life"
+#
+#------------------------------------------------------
+#   Save
+#-------------------------------------------------------
+#
+save(tt, qdv, file = "datas/follow.RData")
 rm(list = ls())
 load("datas/follow.RData")

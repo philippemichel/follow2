@@ -580,7 +580,9 @@ Les patients en première ligne sont plus souvent porteurs de la mutation IGVH.
 
 # Courbes de survie
 
-Pour les courbes de survies n'atteignant pas la médiane, le calcul de celle ci est impossible.
+Pour les courbes de survies n'atteignant pas la médiane, le calcul de celle ci est impossible. 
+
+Toutes les courbes prenent en compte **décès ou rechute**. 
 
 ```{r}
 #| label: prepa_courbes
@@ -594,6 +596,8 @@ dmax <-  apply(dates, 1, max, na.rm=TRUE)
 dmax <- ymd(dmax)
 suivi <- as.numeric(dmax - tti$date_inclusion)/30.42
 dcd <- ifelse(is.na(tti$date_death), 1, 2)
+tti <- tti |> 
+  mutate(att = as.factor(if_else(if_alive_treatment_m06 == "off treatment", "Discontinuation", "Continuation")))
 
 ttisurv <- Surv(suivi, dcd)
 
@@ -669,7 +673,7 @@ ggsurvplot(fsurv,
 ```
 
 
-## Courbe traitement initial
+## Courbes traitement initial
 
 ### Première ligne
 
@@ -680,6 +684,8 @@ ggsurvplot(fsurv,
 
 fsurv <- survfit(ttisurv~tt1 , data = tti)
 ggsurvplot(fsurv,
+           title = "Survival curve according to initial treatment (first line)",
+  legend.title = "Initial treatment",
   palette = "jama",
   conf.int = FALSE,  
   surv.median.line = "hv",
@@ -699,6 +705,8 @@ ggsurvplot(fsurv,
 
 fsurv <- survfit(ttrsurv~tt1 , data = ttr)
 ggsurvplot(fsurv,
+  title = "Survival curve according to initial treatment (relapse)",
+  legend.title = "Initial treatment",
   palette = "jama",
   conf.int = FALSE,  
   surv.median.line = "hv",
@@ -719,16 +727,124 @@ ggsurvplot(fsurv,
 #| fig-cap: Survival curve according to age (first line)
 #| fig-asp: 1
 
-fsurv <- survfit(ttisurv~agec , data = tti)
+fsurv <- survfit(ttisurv ~ agec, data = tti)
 ggsurvplot(fsurv,
+  title = "Survival curve according to age (first line)",
   palette = "jama",
-  conf.int = FALSE,  
-    surv.median.line = "hv",
+  conf.int = FALSE,
+  surv.median.line = "hv",
   pval = TRUE,
-      legend.labs = 
+  legend.title = "Age (Years)",
+  legend.labs =
     c("80-84", "85-89", "90 & +"),
   risk.table = TRUE,
   risk.table.height = 0.3,
-  xlab = "Time in months") 
+  xlab = "Time in months"
+)
+)
+```
+
+# Compléments 
+
+## Survie selon le traitement initial (patients non TP53 - initial treatment)
+
+```{r}
+#| label: prepa-ttp
+
+ttp <- tti |> 
+  dplyr::filter(tp53_status == "unmutated")
+
+dates <- ttp|> 
+  dplyr::select(starts_with("date_follow"),date_death) 
+
+dmax <-  apply(dates, 1, max, na.rm=TRUE)
+dmax <- ymd(dmax)
+suivi <- as.numeric(dmax - ttp$date_inclusion)/30.42
+dcd <- ifelse(is.na(ttp$date_death), 1, 2)
+
+ttpsurv <- Surv(suivi, dcd)
+```
+
+```{r}
+#| label: fig-survietp53
+#| fig-cap: Survival curve according to initial treatment (patients TP53 unmutated)
+#| fig-asp: 1
+#| eval: false
+
+
+fsurv <- survfit(ttpsurv~tt1, data = ttp)
+ggsurvplot(fsurv,
+           title = "Survival curve according to initial treatment (patients TP53 unmutated)",
+           legend.title = "Initial treatment",
+  palette = "jama",
+  conf.int = FALSE,  
+  pval = TRUE,           
+  risk.table = TRUE,
+  risk.table.height = 0.3,
+  xlab = "Time in months",
+  ggtheme=theme_minimal()) 
+```
+
+## Survie si arrêt précoce (6 mois) du traitement
+
+```{r}
+#| label: fig-survietp53
+#| fig-cap: Survival curve according to discontinuation of treatment at 6 months(initial treatment)
+#| fig-asp: 1
+#| eval: false
+
+fsurv <- survfit(ttisurv~att, data = tti)
+ggsurvplot(fsurv,
+           title = "Survival curve according to discontinuation of treatment at 6 months(initial treatment)",
+           legend.title = "Treatment at 6 months",
+  palette = "jama",
+  conf.int = TRUE,  
+  pval = TRUE,           
+  risk.table = TRUE,
+  risk.table.height = 0.3,
+  xlab = "Time in months",
+  ggtheme=theme_minimal()) 
+```
+
+## Corrélation score OMS & EN
+
+La donnée `Échelle numérique` n'est disponible à l'inclusion que 
+pour 160 patients.
+
+La corrélation entre l'évaluation du médecin & celle du patient est très mauvaise. 
+
+```{r}
+#| label: tbl-oms-en
+#| tbl-cap: "Correlation OMS score (heteroevaluation) vs numerical scale (self-evaluation)"
+
+tt |>
+  tbl_cross(
+    row = ecog, col = qdv,
+    missing = "no",
+    percent = "row"
+  ) |>
+  bold_labels() |>
+  add_p() |>
+  bold_p() |>
+  modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur, nomsheet = "oms-en", lg = TRUE)
+```
+
+
+```{r}
+#| label: fig-survie4
+#| fig-cap: Survival curve according to age (first line)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurv ~ agec + tt1 + qdv, data = tt)
+ggsurvplot(fsurv,
+  title = "Survival curve according to age (first line)",
+  conf.int = FALSE,
+  surv.median.line = "hv",
+  pval = TRUE,
+    risk.table = TRUE,
+  xlab = "Time in months"
+)
+  
 ```
 
