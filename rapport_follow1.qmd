@@ -1,6 +1,6 @@
 ---
-subtitle: "Rapport statistique V1.3"
-cache: false
+subtitle: "Rapport statistique V1.4"
+#cache: false
 ---
 
 
@@ -580,7 +580,7 @@ Les patients en première ligne sont plus souvent porteurs de la mutation IGVH.
 
 # Courbes de survie
 
-Comme les courbes de survies n'atteignent pas la médiane, le calcul de celle ci est impossible.
+Pour les courbes de survies n'atteignant pas la médiane, le calcul de celle ci est impossible.
 
 ```{r}
 #| label: prepa_courbes
@@ -624,6 +624,8 @@ ttsurv <- Surv(suivi, dcd)
 ```
 
 ## Courbe globale
+
+Population totale
 
 ```{r}
 #| label: fig-survie
@@ -710,6 +712,8 @@ ggsurvplot(fsurv,
 
 ## Courbe traitement Âge
 
+ Première ligne
+ 
 ```{r}
 #| label: fig-survie4
 #| fig-cap: Survival curve according to age (first line)
