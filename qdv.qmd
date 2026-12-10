@@ -1,0 +1,296 @@
+---
+subtitle: "Qualité de vie V
+---
+
+
+```{r}
+#| label: setup
+
+rm(list = ls())
+#
+library(baseph)
+library(tidyverse)
+library(gtsummary)
+library(kableExtra)
+library("forestmodel")
+library(labelled)
+library("ggstats")
+library(visdat)
+library(corrplot)
+library(biostats)
+library("colorspace")
+library("janitor")
+library("FactoMineR")
+library("factoextra")
+library("missMDA")
+library("readODS")
+library("ggsci")
+library("survival")
+library("survminer")
+#
+load("datas/follow.RData")
+expx <- FALSE
+classeur <- "follow_1907v3.ods"
+# if (exp){system(paste0("rm -f ",classeur))}
+#
+ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
+stt <- list(
+  all_continuous() ~ "{mean} ± {sd}",
+  all_categorical() ~ "{n}/{N} ({p}%)"
+)
+
+tti <- tt |> 
+  dplyr::filter(prem_ligne == "First line") 
+
+ttr <- tt |> 
+  dplyr::filter(prem_ligne != "First line") 
+```
+
+```{r}
+#| label: import
+qdv <- read_ods("datas/qdv.ods", sheet = 1) |>
+  clean_names() |>
+  mutate(across(is.character, as.factor)) |>
+  mutate(id = as.factor(id)) |> 
+  mutate(across(starts_with("date"), mdy))
+#
+zz <- tt |>
+         dplyr::select(patient, date_inclusion) |>
+         rename(id = patient) |>
+  mutate(id = as.factor(id))
+ qdv <- qdv |>
+   left_join(zz, by = "id") |>
+   drop_na(date_inclusion) |>
+   mutate(id = fct_drop(id)) |>
+   mutate(mm = floor(as.numeric(date_quest - date_inclusion)/30.5)) |>
+   mutate(mois = case_when(
+     mm <= 0 ~ "Inclusion",
+     mm >= 3 & mm <= 8 ~ "6 mois",
+     mm > 8 & mm <= 15 ~ "12 mois",
+     mm > 15 & mm <= 21 ~ "18 mois",
+     mm > 21 & mm <= 27 ~ "24 mois",
+     mm > 27 & mm <= 33 ~ "30 mois",
+     mm > 33 & mm <= 39 ~ "36 mois",
+     mm > 39 & mm <= 45 ~ "42 mois",
+     .default = NULL
+   )) |> 
+   mutate(mois = as_factor(mois)) |> 
+   mutate(n = 1:675) |> 
+   ## Réordonnancement de qdv$mois
+mutate(mois =fct_relevel(mois,
+    "Inclusion", "6 mois", "12 mois", "18 mois", "24 mois", "30 mois",
+    "36 mois", "42 mois"
+  )) |> 
+   ## Réordonnancement de qdv$mobilite
+mutate(mobilite = fct_relevel(mobilite,
+    "Je n'ai aucun problème pour me déplacer à pied", "J'ai des problèmes légers pour me déplacer à pied",
+    "J'ai des problèmes modérés pour me déplacer à pied", "J'ai des problèmes sévères pour me déplacer à pied",
+    "Je suis incapable de me déplacer à pied"
+  )) |> 
+   
+## Réordonnancement de qdv$autonomie
+mutate(autonomie = fct_relevel(autonomie,
+    "Je n'ai aucun problème pour me laver ou m'habiller tout(e) seul(e)",
+    "J'ai des problèmes légers pour me laver ou m'habiller tout(e) seul(e)",
+    "J'ai des problèmes modérés pour me laver ou m'habiller tout(e) seul(e)",
+    "J'ai des problèmes sévères pour me laver ou m'habiller tout(e) seul(e)",
+    "Je suis incapable de me laver ou m'habiller tout(e) seul(e)"
+  )) |> 
+   ## Réordonnancement de qdv$activites
+mutate(activites = fct_relevel(activites,
+    "Je n'ai aucun problème pour accomplir mes activités courantes",
+    "J'ai des problèmes légers pour accomplir mes activités courantes",
+    "J'ai des problèmes modérés pour accomplir mes activités courantes",
+    "J'ai des problèmes sévères pour accomplir mes activités courantes",
+    "Je suis incapable d'accomplir mes activités courantes"
+  )) |> 
+## Réordonnancement de qdv$douleurs
+mutate(douleurs = fct_relevel(douleurs,
+    "Je n'ai ni douleur ni gêne", "J'ai des douleurs ou une gêne légère(s)",
+    "J'ai des douleurs ou une gêne modérée(s)", "J'ai des douleurs ou une gêne sévère(s)",
+    "J'ai des douleurs ou une gêne extrême(s)"
+  )) |> 
+## Réordonnancement de qdv$anxiete
+mutate(anxiete = fct_relevel(anxiete,
+    "Je ne suis ni anxieux(se) ni déprimé(e)", "Je suis légèrement anxieux(se) ou déprimé(e)",
+    "Je suis modérément anxieux(se) ou déprimé(e)", "Je suis sévêrement anxieux(se) ou déprimé(e)",
+    "Je suis extrêmement anxieux(se) ou déprimé(e)"
+  ))
+
+```
+
+
+```{r}
+#| label: macros
+
+# Table catégorielle
+#
+tabnf <- function(tt = qdv, x, pa, nom) {
+  aa <- tt |>
+    dplyr::select(x) |>
+    pivot_longer(cols = everything(), names_to = "Question", values_to = "Note") |>
+    mutate(Question = as.factor(Question))
+  if (pa == "present") {
+    levels(aa$Question) <- bnp[x]
+  } else {
+    levels(aa$Question) <- bna[x]
+  }
+  aa |>
+    tbl_summary(
+      by = "Note",
+      percent = "column",
+      missing = "no"
+    ) |>
+    bold_labels() |>
+    add_ci(method = list(all_continuous() ~ "t.test", all_categorical() ~ "exact")) |>
+    modify_header(label ~ " ") |>
+    gexptabph(exp = expx, nomfich = "parenco_3.ods", nomsheet = nom)
+}
+
+
+# Figure
+#
+figl <- function(tt = qdv, x) {
+zz <- qdv |> 
+  dplyr::select({{x}},mois,n) |> 
+  drop_na(mois) |> 
+  pivot_wider(names_from = mois, values_from = {{x}}) |> 
+  janitor::clean_names() |> 
+  dplyr::select("inclusion", "x6_mois","x12_mois" ,"x18_mois" , "x24_mois" ,  
+                "x30_mois", "x36_mois" , "x42_mois")
+var_label(zz) <- c("Inclusion","6 mois","12 mois", "18 mois","24 mois","30 mois","36 mois","42 mois")
+  
+gglikert(zz, 
+         cutoff = 1) +
+  theme(legend.position = "right")
+
+}
+```
+
+
+# Par item
+
+## Mobilité
+
+|
+```{r}
+#| label: tbl-mobilite
+#| tbl-cap: Mobilité
+
+qdv |> 
+  dplyr::select(mois, mobilite) |> 
+  tbl_summary(by = mois, 
+              missing = "no") |> 
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "mobilite")
+
+```
+
+```{r}
+#| label: fig-mobilite
+#| fig-cap: mobilite
+
+
+figl(x = mobilite)
+```
+
+## AUTONOMIE DE LA PERSONNE
+
+|
+```{r}
+#| label: tbl-autonomie
+#| tbl-cap: Autonomie
+
+qdv |> 
+  dplyr::select(mois, autonomie) |> 
+  tbl_summary(by = mois, 
+              missing = "no") |> 
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "autonomie")
+
+```
+
+```{r}
+#| label: fig-autonomie
+#| fig-cap: Autonomie
+
+
+figl(x = autonomie)
+```
+
+## ACTIVITES COURANTES
+
+|
+```{r}
+#| label: tbl-activites
+#| tbl-cap: ACTIVITES COURANTES
+
+qdv |> 
+  dplyr::select(mois, activites) |> 
+  tbl_summary(by = mois, 
+              missing = "no") |> 
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "activites")
+
+```
+
+```{r}
+#| label: fig-activites
+#| fig-cap: ACTIVITES COURANTES
+
+
+figl(x = activites)
+```
+
+## DOULEURS / GÈNE
+
+|
+```{r}
+#| label: tbl-douleurs
+#| tbl-cap: DOULEURS / GÈNE
+
+qdv |> 
+  dplyr::select(mois, douleurs) |> 
+  tbl_summary(by = mois, 
+              missing = "no") |> 
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "douleurs")
+
+```
+
+```{r}
+#| label: fig-douleurs
+#| fig-cap: DOULEURS / GÈNE
+
+
+figl(x = douleurs)
+```
+
+## ANXIÉTÉ / DÉPRESSION
+
+|
+```{r}
+#| label: tbl-anxiete
+#| tbl-cap: ANXIÉTÉ / DÉPRESSION
+
+qdv |> 
+  dplyr::select(mois, anxiete) |> 
+  tbl_summary(by = mois, 
+              missing = "no") |> 
+   bold_labels() |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "anxiete")
+
+```
+
+```{r}
+#| label: fig-anxiete
+#| fig-cap: ANXIÉTÉ / DÉPRESSION
+
+
+figl(x = anxiete)
+```
