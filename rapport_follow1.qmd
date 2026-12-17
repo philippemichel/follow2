@@ -1,5 +1,5 @@
 ---
-subtitle: "Rapport statistique V1.4"
+subtitle: "Rapport statistique V1.5"
 #cache: false
 ---
 
@@ -45,7 +45,21 @@ tti <- tt |>
 
 ttr <- tt |> 
   dplyr::filter(prem_ligne != "First line") 
+
+
+tabph <- function(df){
+  df |> 
+     bold_labels() |>
+       modify_header(label ~ " ") |>
+  add_ci(pattern = "{stat} [{ci}]") 
+}
 ```
+
+\bigskip
+
+\begin{notebox}[Attention !]
+Les nouveautés sont eà la fin  du document.
+\end{notebox}
 
 \bigskip
 
@@ -103,9 +117,7 @@ tt |>
   dplyr::select(starts_with("patient_status")) |> 
   mutate_all(~ as.factor(ifelse(!is.na(.x), "yes", "no"))) |> 
   tbl_summary() |> 
-   bold_labels() |>
-
-   modify_header(label ~ " ") |>
+  tabph() |> 
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "qualsuivi", lg = TRUE)
 ```
 
@@ -213,17 +225,13 @@ tt |>
   tbl_summary(missing = "no",
               statistic = stt,
               sort = all_categorical() ~ "frequency") |> 
-   bold_labels() |> 
-     modify_header(label ~ " ") |>
+  tabph() |> 
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "ant1", lg = TRUE)
 ```
 
+\clearpage
 
 # Critère principal 
-
-Les diverses molécules utilisées sont regroupées par tt1s selon la classification suivante : 
-
-
 
 
 ```{r}
@@ -236,8 +244,7 @@ tt |>
   add_overall(col_label = "**Total**  \nN = {style_number(N)}",) |>
   add_p(test = ptest) |>
   bold_p() |>
-   bold_labels() |>
-       modify_header(label ~ " ") |>
+  tabph() |> 
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "tt1s", lg = TRUE)
 
 ```
@@ -254,18 +261,20 @@ tt |>
 #| tbl-cap: risk factors according to initial treatment (total)
 
 tt |> 
-  dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog, 
+  dplyr::select(prem_ligne, agec, cirsc, ecog, 
                 tp53_status,igvh_status, cardio, renal_failure,
                 clearc, fit, cardiac_arrythmia, ischemic_heart_disease,
                 hypertension,stroke, tt1 ) |> 
   tbl_summary(
     by = tt1,
     statistic = list(all_categorical() ~ "{n} ({p}%)"),
-    digits = all_categorical() ~ c(0, 1)
+    digits = all_categorical() ~ c(0, 1),
+    percent = "row", 
+    missing = "no"
   ) |> 
   add_p(test =ptest) |> 
   bold_p() |>
-   bold_labels() |>
+      bold_labels() |>
        modify_header(label ~ " ") |>
   gexptabph(exp = expx, nomfich = classeur , nomsheet = "desc1")
 
@@ -297,7 +306,7 @@ dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog,
 
 ```{r}
 #| label: tbl-desc3
-#| tbl-cap: risk factors according to initial treatment (Relapse
+#| tbl-cap: risk factors according to initial treatment (Relapse)
 
 ttr|> 
 dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog, 
@@ -403,7 +412,7 @@ tt |>
   add_p(test = ptest) |> 
        bold_labels() |> 
   bold_p() |>
-   modify_header(label ~ " ") |>
+tabph() |> 
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "prem_lignettinit", lg = TRUE) 
 ```
 
@@ -432,9 +441,8 @@ tt |>
   dplyr::select(Dosage_reduction,tt1) |>
   tbl_summary(by = tt1) |> 
   add_p(test = ptest) |> 
-       bold_labels() |> 
   bold_p() |>
-   modify_header(label ~ " ") |>
+tabph() |>
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "diminution", lg = TRUE) 
   
 ```
@@ -444,6 +452,7 @@ Sur ce petit échantillon le nombre de patients ayant du avoir leurs doses dimin
 
 ### Interruption temporaire du traitement
 
+On considère comme `"interruption temporaire"` tout patient ayant eu une interruption du traitement quelque soit la date mais pour lequel un traitement est de nouveau noté ensuite. 
 
 ```{r}
 #| label: tbl-stoptt
@@ -497,8 +506,7 @@ var_label(itemp$id) <- "Initial treatment"
 itemp |> 
   dplyr::select(id ) |>
   tbl_summary() |> 
-       bold_labels() |> 
-   modify_header(label ~ " ") |>
+  tabph() |>
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "stoptt", lg = TRUE)
 
 ```
@@ -507,7 +515,7 @@ itemp |>
 
 ### Toxicité
 
-On compte les arrêts de traitement liés à la toxicité
+On compte les arrêts de traitement liés à la toxicité (ie noté `Toxiciy` dans les colonnes `If off treatment, reason for treatment discontinuation`)
 
 ```{r}
 #| label: tbl-toxic
@@ -532,7 +540,7 @@ tt |>
   
 ```
 
-# première ligne vs prem_ligne
+# première ligne vs rechute
 
 ## Choix du traitement initial
 
@@ -545,13 +553,12 @@ tt |>
   tbl_summary(by = prem_ligne, 
               percent = "column") |> 
   add_p(test = ptest) |> 
-       bold_labels() |> 
   bold_p() |>
-   modify_header(label ~ " ") |>
-  pexptabph(exp = expx, nomfich = classeur , nomsheet = "rech-choix", lg = TRUE) 
+tabph() |> 
+    pexptabph(exp = expx, nomfich = classeur , nomsheet = "rech-choix", lg = TRUE) 
 ```
 
-Pas de différence significative pour le choix du traitement entre première ligne & prem_ligne. 
+Pas de différence significative pour le choix du traitement entre première ligne & rechute.
 
 ## Population
 
@@ -568,11 +575,10 @@ Pas de différence significative pour le choix du traitement entre première lig
              
               statistic = stt,
               sort = all_categorical() ~ "frequency") |> 
-   bold_labels() |> 
   add_overall(col_label = "**Total**  \nN = {style_number(N)}",) |> 
   add_p() |>
   bold_p() |>
-   modify_header(label ~ " ") |>
+tabph() |> 
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "ech-popu", lg = TRUE) 
 ```
 
@@ -643,9 +649,9 @@ ggsurvplot(fsurv,
            palette = "jama",
            risk.table = FALSE,
            surv.median.line = "h",
-ggtheme=theme_grey(),
-           xlab = "Time in months"
-           )
+           xlab = "Time in months", 
+           legend = "none",
+title = "Overall survival curve")
 ```
 
 La médiane de suivi est de `r medsurv` mois.
@@ -661,10 +667,12 @@ La médiane de suivi est de `r medsurv` mois.
 
 fsurv <- survfit(ttsurv~prem_ligne , data = tt)
 ggsurvplot(fsurv,
+           title = "Survival curve according to Relapse or not",
   palette = "jama",
   conf.int = TRUE,  
   pval = TRUE,           
   risk.table = TRUE,
+  legend.title = "",
   legend.labs = 
     c("First-line treatment", "Relapse"),
   risk.table.height = 0.3,
@@ -679,7 +687,7 @@ ggsurvplot(fsurv,
 
 ```{r}
 #| label: fig-survie3i
-#| fig-cap: Survival curve according to initial treatment (first line)
+#| fig-cap: Survival curve according to initial treatment
 #| fig-asp: 1
 
 fsurv <- survfit(ttisurv~tt1 , data = tti)
@@ -693,7 +701,8 @@ ggsurvplot(fsurv,
     legend.labs = levels(tt$tt1),
   risk.table = TRUE,
   risk.table.height = 0.3,
-  xlab = "Time in months") 
+  xlab = "Time in months") %++% 
+  labs(subtitle = "First Line")
 ```
 
 ### Rechute
@@ -714,7 +723,8 @@ ggsurvplot(fsurv,
     legend.labs = levels(tt$tt1),
   risk.table = TRUE,
   risk.table.height = 0.3,
-  xlab = "Time in months") 
+  xlab = "Time in months")  %++% 
+  labs(subtitle = "Relapse")
 ```
 
 
@@ -729,7 +739,7 @@ ggsurvplot(fsurv,
 
 fsurv <- survfit(ttisurv ~ agec, data = tti)
 ggsurvplot(fsurv,
-  title = "Survival curve according to age (first line)",
+  title = "Survival curve according to age",
   palette = "jama",
   conf.int = FALSE,
   surv.median.line = "hv",
@@ -740,8 +750,8 @@ ggsurvplot(fsurv,
   risk.table = TRUE,
   risk.table.height = 0.3,
   xlab = "Time in months"
-)
-)
+) %++% 
+  labs(subtitle = "First Line")
 ```
 
 # Compléments 
@@ -767,35 +777,37 @@ ttpsurv <- Surv(suivi, dcd)
 
 ```{r}
 #| label: fig-survietp53
-#| fig-cap: Survival curve according to initial treatment (patients TP53 unmutated)
+#| fig-cap: Survival curve according to initial treatment
+#|  (patients TP53 unmutated - first line)
 #| fig-asp: 1
-#| eval: false
+#| eval: true
 
 
 fsurv <- survfit(ttpsurv~tt1, data = ttp)
 ggsurvplot(fsurv,
-           title = "Survival curve according to initial treatment (patients TP53 unmutated)",
-           legend.title = "Initial treatment",
+           title = "Survival curve according to initial treatment",
+ #          legend.title = "Initial treatment",
   palette = "jama",
   conf.int = FALSE,  
   pval = TRUE,           
   risk.table = TRUE,
   risk.table.height = 0.3,
   xlab = "Time in months",
-  ggtheme=theme_minimal()) 
+  ggtheme=theme_minimal())  %++% 
+  labs(subtitle = "Patients TP53 unmutated - First Line")
 ```
 
 ## Survie si arrêt précoce (6 mois) du traitement
 
 ```{r}
-#| label: fig-survietp53
-#| fig-cap: Survival curve according to discontinuation of treatment at 6 months(initial treatment)
+#| label: fig-surviem6
+#| fig-cap: Survival curve according to discontinuation of treatment at 6 months(initial treatment - first line)
 #| fig-asp: 1
-#| eval: false
+#| eval: true
 
 fsurv <- survfit(ttisurv~att, data = tti)
 ggsurvplot(fsurv,
-           title = "Survival curve according to discontinuation of treatment at 6 months(initial treatment)",
+           title = "Survival curve according to discontinuation of treatment at 6 months",
            legend.title = "Treatment at 6 months",
   palette = "jama",
   conf.int = TRUE,  
@@ -803,7 +815,8 @@ ggsurvplot(fsurv,
   risk.table = TRUE,
   risk.table.height = 0.3,
   xlab = "Time in months",
-  ggtheme=theme_minimal()) 
+  ggtheme=theme_minimal())  %++% 
+  labs(subtitle = "Initial treatment - First line")
 ```
 
 ## Corrélation score OMS & EN
@@ -832,7 +845,7 @@ tt |>
 
 
 ```{r}
-#| label: fig-survie4
+#| label: fig-survie5
 #| fig-cap: Survival curve according to age (first line)
 #| fig-asp: 1
 
@@ -845,6 +858,76 @@ ggsurvplot(fsurv,
     risk.table = TRUE,
   xlab = "Time in months"
 )
+  
+```
+
+## Arrêt de traitement selon le traitement initial
+
+
+
+```{r}
+
+#| label: tbl-finprema
+#| tbl-cap: "Arrêts prémaurés du traitement (selon le traitement initial)"
+
+zz <- tt |>
+  mutate(type_treatment_1 = as.factor(type_treatment_1)) |>
+  mutate(duree_tt = fct_recode(type_treatment_1,
+    "5000" = "acalabrutinib",
+    "5000" = "acalabrutinib obinutuzumab",
+    "5000" = "chloraminophène",
+    "5000" = "ibrutinib",
+    "5000" = "ibrutinib venetoclax",
+    "5000" = "idelalisib",
+    "5000" = "obinutuzumab",
+    "5000" = "obinutuzumab chloraminophene",
+    "5000" = "rituximab",
+    "365" = "rituximab chloraminophène",
+    "183" = "rituximab cyclophosphamide",
+    "5000" = "venetoclax",
+    "365" = "venetoclax obinutuzumab",
+    "730" = "venetoclax rituximab",
+    "5000" = "zanubrutinib"
+  )) |>
+  mutate(duree_tt = as.numeric(as.character(duree_tt)))
+
+fin <- zz |>
+  dplyr::select(starts_with("if_alive_treatment")) |>
+  mutate(across(everything(), ~ if_else(.x == "off treatment", 1, 0))) |>
+  mutate(m06 = if_alive_treatment_m06 * 180) |>
+  mutate(m12 = if_alive_treatment_m12 * 360) |>
+  mutate(m18 = if_alive_treatment_m18 * 540) |>
+  mutate(m24 = if_alive_treatment_m24 * 700) |>
+  mutate(m30 = if_alive_treatment_m30 * 900) |>
+  mutate(m36 = if_alive_treatment_m36 * 1080) |>
+  mutate(m42 = if_alive_treatment_m42 * 1260) |>
+  mutate(m48 = if_alive_treatment_m48 * 1440) |>
+  dplyr::select(m06:m42) |>
+  rowwise() |>
+  mutate(ff = max(c_across(m06:m42), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(ff = case_when(
+    ff == 0 ~ 6000,
+    .default = ff
+  ))
+zz <- zz |> 
+  mutate(fin = fin$ff) |>
+  mutate(finprema = if_else(fin < duree_tt, "yes", "no")) |>
+  mutate(type_treatment_1 = case_when(
+    type_treatment_1 %in% c(
+      "rituximab chloraminophène",
+      "rituximab cyclophosphamide",
+      "venetoclax obinutuzumab",
+      "venetoclax rituximab"
+    ) ~ type_treatment_1,
+    .default = "Other treatment"
+  )) 
+var_label(zz$type_treatment_1) <- "Initial treatment"
+zz |> 
+ dplyr::select(finprema,type_treatment_1 ) |>
+  tbl_summary(by = finprema, missing = "no") |> 
+ tabph() |> 
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "finprema")
   
 ```
 
