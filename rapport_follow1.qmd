@@ -31,7 +31,7 @@ library("survminer")
 #
 load("datas/follow.RData")
 expx <- FALSE
-classeur <- "follow_1907v3.ods"
+classeur <- "follow_1712.ods"
 # if (exp){system(paste0("rm -f ",classeur))}
 #
 ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
@@ -379,7 +379,7 @@ glm(tt1 ~ prem_ligne+ agec + cardiac_arrythmia +
      bold_labels() |> 
   bold_p() |>
    modify_header(label ~ " ") |>
-  pexptabph(exp = expx, nomfich = classeur , nomsheet = "desc2", lg = FALSE) 
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "princ1multi", lg = FALSE) 
 
 ```
 
