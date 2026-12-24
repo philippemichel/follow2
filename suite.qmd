@@ -1,0 +1,94 @@
+---
+subtitle: "suite"
+format: pdf
+---
+
+
+
+
+```{r}
+#| label: setup
+
+rm(list = ls())
+#
+library(baseph)
+library(tidyverse)
+library(gtsummary)
+library(kableExtra)
+library("forestmodel")
+library(labelled)
+library(epiDisplay)
+library(visdat)
+library(corrplot)
+library(biostats)
+library("colorspace")
+library("apyramid")
+library("FactoMineR")
+library("factoextra")
+library("missMDA")
+library("readODS")
+library("viridis")
+library("survival")
+library("survminer")
+#
+load("datas/follow.RData")
+expx <- FALSE
+classeur <- "follow_2412.ods"
+#
+ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
+stt <- list(
+  all_continuous() ~ "{mean} ± {sd}",
+  all_categorical() ~ "{n}/{N} ({p}%)"
+)
+
+tti <- tt |> 
+  dplyr::filter(prem_ligne == "First line") 
+
+ttr <- tt |> 
+  dplyr::filter(prem_ligne != "First line") 
+
+
+tabph <- function(df){
+  df |> 
+     bold_labels() |>
+       modify_header(label ~ " ") |>
+  add_ci(pattern = "{stat} [{ci}]") 
+}
+```
+
+```{r}
+
+#| label: date-deces-etc
+
+#OS
+dd <- tt |> 
+  dplyr::select(date_inclusion,starts_with("date_fo"),date_death) |> 
+  rowwise() |> 
+  mutate(ddate = max(c_across(everything()), na.rm = TRUE)) |> 
+  ungroup() |> 
+  mutate(suivi = as.numeric(ddate -date_inclusion)) |> 
+  mutate(dcd = ifelse(is.na(date_death), 0,1))
+  ttsurvos <- Surv(dd$suivi, dd$dcd)
+
+# PFS
+
+rl <- tt |> 
+   dplyr::select(starts_with("if_progressive_disease"),
+                 date_death) |> 
+  rowwise() |> 
+  mutate(ddate = min(c_across(everything()), na.rm = TRUE)) |> 
+  ungroup() |> 
+  mutate(dsuivi = dd$ddate) |> 
+  mutate(ddate1 = case_when(
+    ddate == Inf ~ dsuivi,
+    .default = ddate)) |> 
+  mutate(dcdr = ifelse(ddate == Inf, 0,1)) |> 
+  mutate(suivir = as.numeric(ddate1 -tt$date_inclusion))
+
+ttsurvpfs <- Surv(rl$suivir, rl$dcdr)
+# fsurv <- survfit(ttsurv~1 , data = dd)
+# 
+# ggsurvplot(fsurv)
+
+```
+

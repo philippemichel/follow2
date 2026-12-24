@@ -1,5 +1,5 @@
 ---
-subtitle: "Rapport statistique V1.5"
+subtitle: "Rapport statistique V1.6"
 #cache: false
 ---
 
@@ -889,7 +889,7 @@ ggsurvplot(fsurv,
 ```{r}
 
 #| label: tbl-finprema
-#| tbl-cap: "Arrêts prémaurés du traitement (selon le traitement initial)"
+#| tbl-cap: "Arrêts prématurés du traitement (selon le traitement initial)"
 
 zz <- tt |>
   mutate(type_treatment_1 = as.factor(type_treatment_1)) |>

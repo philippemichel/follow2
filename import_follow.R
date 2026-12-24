@@ -29,7 +29,8 @@ tt <- read_ods("datas/FOLLOW.ods", sheet = 1, na = nn) |>
   mutate(id = as.factor(id)) |>
   dplyr::filter(age > 79) |>
   mutate(agec = cut(age, c(00, 84, 89, 100),
-    labels = c("80-84", "85-89", "90 et plus"))) |>
+    labels = c("80-84", "85-89", "90 et plus")
+  )) |>
   mutate(across(where(is.factor), fct_drop)) |>
   dplyr::select(-c(month_birth, year_birth, date_naiss)) |>
   mutate(ecog = as.factor(ecog)) |>
@@ -97,6 +98,12 @@ tt <- tt |>
     cirsc == "High" | clearc == "anormal" ~ "unfit",
     cirsc == "Low" & clearc == "normal" ~ "fit",
     .default = NA
+  )) |>
+  mutate(clear3 = cut(clear,
+                             include.lowest = TRUE,
+                             right = FALSE,
+                             dig.lab = 4,
+                             breaks = c(0, 50, 70, 10000)
   ))
 
 var_label(tt$tt1) <- "Initial treatment"
@@ -131,7 +138,7 @@ qdv <- qdv |>
     .default = NULL
   )) |>
   mutate(mois = as_factor(mois)) |>
-  mutate(n = 1:675) |>
+  #  mutate(n = 1:675) |>
   ## Réordonnancement de qdv$mois
   mutate(mois = fct_relevel(
     mois,

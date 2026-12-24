@@ -153,7 +153,7 @@ tabnf <- function(tt = qdv, x, pa, nom) {
 #
 figl <- function(tt = qdv, x, tit = "") {
 zz <- qdv |> 
-  dplyr::select({{x}},mois,n) |> 
+  dplyr::select({{x}},mois) |> 
   drop_na(mois) |> 
   pivot_wider(names_from = mois, values_from = {{x}}) |> 
   janitor::clean_names() |> 
@@ -423,8 +423,7 @@ aa <- qdv |>
   dplyr::select(id,qdv) |> 
   rename(qdv_inclusion = qdv)
 
-tt <- tt|>
-  mutate(id = as.factor(patient)) |>
+tt <- tt|>>
   left_join(aa, by = "id")
 ``` 
 
@@ -511,7 +510,7 @@ qdv |>
 
 ```{r}
 #| label: fig-$(1)
-#| fig-cap: 2
+#| fig-cap: aa
 
 qdv |> 
   drop_na(mois) |>
