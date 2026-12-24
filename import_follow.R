@@ -1,4 +1,4 @@
-#  ------------------------------------------------------------------------
+# -------------------------------------------------------------------
 #
 # Title : Import Follow Data
 #    By : PhM
@@ -29,8 +29,7 @@ tt <- read_ods("datas/FOLLOW.ods", sheet = 1, na = nn) |>
   mutate(id = as.factor(id)) |>
   dplyr::filter(age > 79) |>
   mutate(agec = cut(age, c(00, 84, 89, 100),
-    labels = c("80-84", "85-89", "> 89")
-  )) |>
+    labels = c("80-84", "85-89", "90 et plus"))) |>
   mutate(across(where(is.factor), fct_drop)) |>
   dplyr::select(-c(month_birth, year_birth, date_naiss)) |>
   mutate(ecog = as.factor(ecog)) |>
@@ -83,6 +82,7 @@ tt <- tt |>
   mutate(tt1 = fct_relevel(tt1, "BTKi", "venetoclax", "Other treatment")) |>
   dplyr::select(!if_other_explain) |>
   mutate(tt1 = as.factor(tt1)) |>
+  drop_na(tt1) |>
   mutate(cirsc = ifelse(score_cirs > 6, "High", "Low")) |>
   mutate(clear = case_when(
     is.na(clearance_ckd_epi) ~ clearance_mdrd,

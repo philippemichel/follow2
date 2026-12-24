@@ -25,14 +25,13 @@ library("FactoMineR")
 library("factoextra")
 library("missMDA")
 library("readODS")
-library("ggsci")
+library("viridis")
 library("survival")
 library("survminer")
 #
 load("datas/follow.RData")
 expx <- FALSE
-classeur <- "follow_1712.ods"
-# if (exp){system(paste0("rm -f ",classeur))}
+classeur <- "follow_2412.ods"
 #
 ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
 stt <- list(
@@ -76,6 +75,8 @@ Le tableau sur le suivi des patient après    l'inclusion (20260630_Extraction F
 
 Pour le patient 2068872 aucune donnée n'est remplie, il est donc exclu de l'analyse. 
 
+Les patients pour lequelqse le traitement initial est inconnu ont été exclus de l'analyse.
+
 L'échantillon comporte `r nrow(tt)` cas.
 
 ## Données manquantes
@@ -95,6 +96,24 @@ vis_dat(tt[,6:33],
     axis.text.x = element_text(angle = 70, vjust =0, hjust=0)
   )
 ```
+
+```{r}
+#| label: theme-graph
+theme_phm <- function(bs = 13) {
+  theme_light(base_size = bs) +
+    theme(
+    plot.title =  element_text(size = rel(1.5),  face = "bold") ,
+    plot.subtitle =  element_text(size = rel(1.1)),
+    legend.title =  element_text(size = rel(1.1)),
+    legend.text =  element_text(size = rel(1)),
+    axis.title =  element_text(size = rel(1.1)),
+    axis.text =  element_text(size = rel(1)),
+    plot.caption =  element_text(size = rel(0.9), face = "italic"),
+    plot.margin = margin(10, 10, 10, 10)
+    )
+}
+```
+
 
 les données concernant la créatinine & les diverses estimations de la clearance sont très mal remplies. 
 
@@ -157,7 +176,9 @@ mutate(month = paste0("M ", c("0","6",12,18,24,30,36,42,48))) |>
     axis.text.x = element_text(size = 12),
     axis.text.y = element_text(size = 12),
     legend.position = "none"
-  )
+  ) +
+  theme_phm(bs = 14) +
+  scale_color_viridis_d(option = "turbo", begin = 0.1, end = 0.9,  direction = -1)
 
 ```
 
@@ -588,7 +609,7 @@ Les patients en première ligne sont plus souvent porteurs de la mutation IGVH.
 
 Pour les courbes de survies n'atteignant pas la médiane, le calcul de celle ci est impossible. 
 
-Toutes les courbes prenent en compte **décès ou rechute**. 
+Toutes les courbes prennent en compte **décès ou rechute (PFS)**. 
 
 ```{r}
 #| label: prepa_courbes
@@ -600,8 +621,8 @@ dates <- tti |>
 
 dmax <-  apply(dates, 1, max, na.rm=TRUE)
 dmax <- ymd(dmax)
-suivi <- as.numeric(dmax - tti$date_inclusion)/30.42
-dcd <- ifelse(is.na(tti$date_death), 1, 2)
+ttisuiv <- suivi <- as.numeric(dmax - tti$date_inclusion)/30.42
+ttidcd <- dcd <- ifelse(is.na(tti$date_death), 1, 2)
 tti <- tti |> 
   mutate(att = as.factor(if_else(if_alive_treatment_m06 == "off treatment", "Discontinuation", "Continuation")))
 
@@ -614,8 +635,8 @@ dates <- ttr |>
 
 dmax <-  apply(dates, 1, max, na.rm=TRUE)
 dmax <- ymd(dmax)
-suivi <- as.numeric(dmax - ttr$date_inclusion)/30.42
-dcd <- ifelse(is.na(ttr$date_death), 1, 2)
+ttrsuiv <- suivi <- as.numeric(dmax - ttr$date_inclusion)/30.42
+ttrdcd <- dcd <- ifelse(is.na(ttr$date_death), 1, 2)
 
 ttrsurv <- Surv(suivi, dcd)
 
@@ -626,8 +647,8 @@ dates <- tt |>
 
 dmax <-  apply(dates, 1, max, na.rm=TRUE)
 dmax <- ymd(dmax)
-suivi <- as.numeric(dmax - tt$date_inclusion)/30.42
-dcd <- ifelse(is.na(tt$date_death), 1, 2)
+ttsuiv <- suivi <- as.numeric(dmax - tt$date_inclusion)/30.42
+ttdcd <- dcd <- ifelse(is.na(tt$date_death), 1, 2)
 
 ttsurv <- Surv(suivi, dcd)
 
@@ -639,7 +660,7 @@ Population totale
 
 ```{r}
 #| label: fig-survie
-#| fig-cap: Overall survival curve 
+#| fig-cap: Overall survival curve (PFS)
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurv~1 , data = tt)
@@ -654,20 +675,20 @@ ggsurvplot(fsurv,
 title = "Overall survival curve")
 ```
 
-La médiane de suivi est de `r medsurv` mois.
+La médiane de suivi PFS est de `r medsurv` mois.
 
 ## Courbe première ligne vs rechute
 
 ```{r}
 #| label: fig-survie2
-#| fig-cap: Survival curve according to Relapse or not
+#| fig-cap: Survival curve according to Relapse or not (PFS)
 #| fig-asp: 1
 #| eval: false
 
 
 fsurv <- survfit(ttsurv~prem_ligne , data = tt)
 ggsurvplot(fsurv,
-           title = "Survival curve according to Relapse or not",
+           title = "Progression-free survival by baseline status(PFS)",
   palette = "jama",
   conf.int = TRUE,  
   pval = TRUE,           
@@ -692,7 +713,7 @@ ggsurvplot(fsurv,
 
 fsurv <- survfit(ttisurv~tt1 , data = tti)
 ggsurvplot(fsurv,
-           title = "Survival curve according to initial treatment (first line)",
+           title = "Survival curve according to initial treatment (first line) ",
   legend.title = "Initial treatment",
   palette = "jama",
   conf.int = FALSE,  
@@ -739,7 +760,7 @@ ggsurvplot(fsurv,
 
 fsurv <- survfit(ttisurv ~ agec, data = tti)
 ggsurvplot(fsurv,
-  title = "Survival curve according to age",
+  title = "Survival curve according to age (PFS)",
   palette = "jama",
   conf.int = FALSE,
   surv.median.line = "hv",
@@ -929,5 +950,29 @@ zz |>
  tabph() |> 
   gexptabph(exp = expx, nomfich = classeur , nomsheet = "finprema")
   
+```
+
+## Survie (PFS)- Corrélations
+
+
+Analyse sur les patients en première ligne. (n = `r nrow(tti)`). 
+
+```{r}
+#| label: tbl-survie-cor
+#| tbl-cap: "Survival: Multivariate analysis (Cox model)"
+
+
+cox1 <- coxph(Surv(ttisuiv, ttidcd) ~ clearc + qdv + 
+        tt1 + cardiac_arrythmia + ecog +
+        tp53_status + igvh_status, data = tti, 
+        tie = "efron")
+
+cox1 |> 
+tbl_regression(exponentiate = TRUE) |> 
+   bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "survir_cor")
+
 ```
 

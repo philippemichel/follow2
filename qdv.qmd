@@ -22,12 +22,12 @@ library("colorspace")
 library("janitor")
 library("missMDA")
 library("readODS")
-library("ggsci")
+library(tidyplots)
 library("survival")
 library("survminer")
 #
 load("datas/follow.RData")
-expx <- TRUE
+expx <- FALSE
 classeur <- "follow_qdv1.ods"
 # if (exp){system(paste0("rm -f ",classeur))}
 #
@@ -48,14 +48,13 @@ ttr <- tt |>
 #| label: import
 qdv <- read_ods("datas/qdv.ods", sheet = 1) |>
   clean_names() |>
+  drop_na(date_quest) |> 
   mutate(across(is.character, as.factor)) |>
   mutate(id = as.factor(id)) |> 
-  mutate(across(starts_with("date"), mdy))
+  mutate(date_quest = mdy(date_quest))
 #
 zz <- tt |>
-         dplyr::select(patient,tt1, date_inclusion, prem_ligne, agec) |>
-         rename(id = patient) |>
-  mutate(id = as.factor(id))
+         dplyr::select(id,tt1, date_inclusion, prem_ligne, agec) 
  qdv <- qdv |>
    left_join(zz, by = "id") |>
    drop_na(date_inclusion) |>
@@ -63,22 +62,24 @@ zz <- tt |>
    mutate(mm = floor(as.numeric(date_quest - date_inclusion)/30.5)) |>
    mutate(mois = case_when(
      mm <= 0 ~ "Inclusion",
-     mm >= 3 & mm <= 8 ~ "6 mois",
-     mm > 8 & mm <= 15 ~ "12 mois",
-     mm > 15 & mm <= 21 ~ "18 mois",
-     mm > 21 & mm <= 27 ~ "24 mois",
-     mm > 27 & mm <= 33 ~ "30 mois",
-     mm > 33 & mm <= 39 ~ "36 mois",
-     mm > 39 & mm <= 45 ~ "42 mois",
+     mm >= 3 & mm <= 8 ~ "M 6",
+     mm > 8 & mm <= 15 ~ "M 12",
+     mm > 15 & mm <= 21 ~ "M 18",
+     mm > 21 & mm <= 27 ~ "M 24",
+     mm > 27 & mm <= 33 ~ "M 30",
+     mm > 33 & mm <= 39 ~ "M 36",
+     mm > 39 & mm <= 45 ~ "M 42",
      .default = NULL
    )) |> 
    mutate(mois = as_factor(mois)) |> 
-   mutate(n = 1:675) |> 
+   dplyr::filter(mois != "M 42" ) |> 
+   mutate(mois = fct_drop(mois)) |>
+   #mutate(n = 1:675) |> 
    ## Réordonnancement de qdv$mois
 mutate(mois =fct_relevel(mois,
-    "Inclusion", "6 mois", "12 mois", "18 mois", "24 mois", "30 mois",
-    "36 mois", "42 mois"
-  )) |> 
+    "Inclusion", "M 6", "M 12", "M 18", "M 24", "M 30",
+    "M 36"
+  )) |>  
    ## Réordonnancement de qdv$mobilite
 mutate(mobilite = fct_relevel(mobilite,
     "Je n'ai aucun problème pour me déplacer à pied", "J'ai des problèmes légers pour me déplacer à pied",
@@ -113,8 +114,10 @@ mutate(anxiete = fct_relevel(anxiete,
     "Je ne suis ni anxieux(se) ni déprimé(e)", "Je suis légèrement anxieux(se) ou déprimé(e)",
     "Je suis modérément anxieux(se) ou déprimé(e)", "Je suis sévêrement anxieux(se) ou déprimé(e)",
     "Je suis extrêmement anxieux(se) ou déprimé(e)"
-  ))
+  )) |> 
+   mutate(anxc = as.numeric(anxiete)-1) 
 
+ var_label(qdv$anxc) <- "Score d'anxiété"
 ```
 
 
@@ -156,7 +159,7 @@ zz <- qdv |>
   janitor::clean_names() |> 
   dplyr::select("inclusion", "x6_mois","x12_mois" ,"x18_mois" , "x24_mois" ,  
                 "x30_mois", "x36_mois" , "x42_mois")
-var_label(zz) <- c("Inclusion","6 mois","12 mois", "18 mois","24 mois","30 mois","36 mois","42 mois")
+var_label(zz) <- c("Inclusion","6","12", "18","24","30","36","42")
   
 gglikert(zz, 
          cutoff = 1) +
@@ -310,7 +313,7 @@ figl(x = anxiete, tit ="Anxiété/dépression")
 
 
  qdv |> 
-   dplyr::filter(mois %in% c("6 mois", "12 mois")) |>
+   dplyr::filter(mois %in% c("6", "12")) |>
    mutate(mobilite = as.numeric(mobilite)) |> 
    mutate(autonomie = as.numeric(autonomie)) |> 
    mutate(activites = as.numeric(activites)) |> 
@@ -462,7 +465,7 @@ ggsurvplot(fsurv,
 
 ```{r}
 #| label: fig-survie-qdv-age
-#| fig-cap: Survival curve according to quality of life at induction and age
+#| fig-cap: 'Survival curve according to quality of life at induction and age'
 #| eval: true
 #| fig-asp: 1
 
@@ -480,4 +483,77 @@ ggsurvplot(fsurv,
   ggtheme=theme_minimal())  
 ```
 
+
+# Évolution de l'anxiété
+
+Le score varie de 0 à 4, 0 étant l'absence d'anxiété et 4 une anxiété maximale.
+
+```{r}
+#| label: tbl-anx1
+#| tbl-cap: Évolution du score d'anxiété
+
+
+qdv |> 
+  dplyr::select(anxc, mois) |> 
+  tbl_summary(by = mois, missing = "no",
+               type = anxc ~ "continuous",
+    statistic = stt) |> 
+  modify_header(all_stat_cols()~"**{level}** (N = {n})") |>
+  add_p() |>
+  bold_p() |>
+  add_ci( pattern = "{stat} [{ci}]")  |> 
+  modify_header(label = " ") |>
+  bold_labels() |> 
+  gexptabph(exp = expx, nomfich = classeur , nomsheet =
+  "anx1", lg = FALSE)
+
+```
+
+```{r}
+#| label: fig-$(1)
+#| fig-cap: 2
+
+qdv |> 
+  drop_na(mois) |>
+    group_by(mois) |>
+    summarise(
+      bas = bashaut(anxc)[[1]],
+      haut = bashaut(anxc)[[2]],
+      moy = mean(anxc, na.rm = TRUE)
+    ) |>
+    ggplot() +
+    aes(x = mois, y = moy, fill = mois) +
+    # geom_bar(stat = "identity") +
+    geom_col() +
+    geom_errorbar(
+      aes(ymin = bas, ymax = haut),
+      width = .6,
+      position = position_dodge(0.5),
+      linewidth = 0.7
+    ) +
+    labs(
+      title = "Anxiety score",
+      subtitle = "from 0 (no anxiety) to 4 (major anxiety)",
+      y = "Score"
+    ) +
+    theme_light() +
+  scale_y_continuous(breaks = seq(0, 4, by = 1), 
+                     limits = c(0, 4)) +
+   scale_fill_viridis_d(option = "inferno", begin = 0.3, end = 0.7,  direction = -1) +
+    theme(
+      plot.title = element_text(size = 18, face = "bold"),
+      plot.subtitle = element_text(size = 12),
+      axis.title.y = element_text(
+        size = 12,
+        angle = 90,
+        vjust = .5
+      ),
+      axis.title.x = element_blank(),
+axis.text.x = element_text(size = 12),
+      axis.text.y = element_text(size = 12),
+      legend.position = "none"
+    )
+  
+
+```
 
