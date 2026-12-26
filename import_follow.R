@@ -50,9 +50,9 @@ tt <- read_ods("datas/FOLLOW.ods", sheet = 1, na = nn) |>
   )) |>
   mutate(
     prem_ligne =
-      ifelse(patient_receive_a_treatment == "yes", "Relapse",
+      as.factor(ifelse(patient_receive_a_treatment == "yes", "Relapse",
         "First line"
-      )
+      ))
   )
 # bn <- read_ods("datas/FOLLOW.ods", sheet = 2)
 # bn <- c(bn$nom, "Age", "First line treatment")
@@ -74,6 +74,7 @@ tt <- tt |>
     .default = type_treatment_1
   )) |>
   mutate(type_treatment_1 = tolower(type_treatment_1)) |>
+  mutate(type_treatment_1 = as.factor(type_treatment_1)) |>
   mutate(tt1 = case_when(
     str_detect(type_treatment_1, "venetocl") ~ "venetoclax",
     str_detect(type_treatment_1, "inib") ~ "BTKi",
@@ -104,10 +105,20 @@ tt <- tt |>
                              right = FALSE,
                              dig.lab = 4,
                              breaks = c(0, 50, 70, 10000)
-  ))
+  )) |>
+  mutate(across(is.character, as.factor))
 
 var_label(tt$tt1) <- "Initial treatment"
 var_label(tt$ecog) <- "ECOG performance status"
+var_label(tt$igvh_status) <- "IGHV status"
+var_label(tt$tp53_status) <- "TP53 status"
+var_label(tt$prem_ligne) <- "First line treatment"
+var_label(tt$agec) <- "Age"
+var_label(tt$cardiac_arrythmia) <- "Cardiac arrythmia"
+var_label(tt$clear3) <- "Creatinine clearance"
+var_label(tt$cirsc) <- "CIRS score"
+var_label(tt$ischemic_heart_disease) <- "Ischemic heart disease"
+var_label(tt$renal_failure) <- "Renal failure"
 #
 #------------------------------------------------------
 #   QdV
@@ -194,6 +205,7 @@ tt <- tt |>
   left_join(aa, by = "id")
 
 var_label(qdv$qdv) <- "Quality of life"
+var_label(tt$qdv) <- "Quality of life"
 #
 #------------------------------------------------------
 #   Save

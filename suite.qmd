@@ -56,9 +56,49 @@ tabph <- function(df){
 }
 ```
 
+
+# Courbes de survie
+
+```{r}
+#| label: macro-surv
+
+survf <- function(fsurv = fsurv,title, group){
+  ggsurvplot(fsurv,
+             title = title,
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             legend.labs = levels(group),
+             xlim = c(0, 36),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = pop) 
+}
+```
+ 
+
+
+## Population totale
+
 ```{r}
 
-#| label: date-deces-etc
+#| label: date-deces-tt
 
 #OS
 dd <- tt |> 
@@ -66,7 +106,7 @@ dd <- tt |>
   rowwise() |> 
   mutate(ddate = max(c_across(everything()), na.rm = TRUE)) |> 
   ungroup() |> 
-  mutate(suivi = as.numeric(ddate -date_inclusion)) |> 
+  mutate(suivi = as.numeric(ddate -date_inclusion)/30.46) |> 
   mutate(dcd = ifelse(is.na(date_death), 0,1))
   ttsurvos <- Surv(dd$suivi, dd$dcd)
 
@@ -83,12 +123,715 @@ rl <- tt |>
     ddate == Inf ~ dsuivi,
     .default = ddate)) |> 
   mutate(dcdr = ifelse(ddate == Inf, 0,1)) |> 
-  mutate(suivir = as.numeric(ddate1 -tt$date_inclusion))
+  mutate(suivir = as.numeric(ddate1 -tt$date_inclusion)/30.46)
 
 ttsurvpfs <- Surv(rl$suivir, rl$dcdr)
-# fsurv <- survfit(ttsurv~1 , data = dd)
-# 
-# ggsurvplot(fsurv)
+
+pop = "Total population"
 
 ```
 
+
+
+
+### OS
+
+#### Courbe globale
+
+```{r}
+#| label: fig-survtt-os
+#| fig-cap: Overall survival curve (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~1 , data = tt)
+ggsurvplot(fsurv,
+           title = "Survival curve ",
+           legend = "none",
+  palette = "jama",
+   conf.int = TRUE, 
+  surv.median.line = "hv", 
+  risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+  xlab = "Time in months") %++% 
+  labs(subtitle = pop)
+```
+
+#### Relapse vs first line
+```{r}
+#| label: fig-survtt-os1
+#| fig-cap: Survival curve according to Relapse or not(OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~prem_ligne , data = tt)
+survf(fsurv,
+      "Survival curve according to initial treatment  ",
+      tt$prem_ligne)
+```
+
+#### initial treatment
+```{r}
+#| label: fig-survtt-os2
+#| fig-cap: Survival curve according to initial treatment (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~tt1 , data = tt)
+survf(fsurv,
+      "Survival curve according to initial treatment(OS) ",
+      tt$tt1)
+```
+
+#### Age
+```{r}
+#| label: fig-survtt-os3
+#| fig-cap: Survival curve according to age (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~agec , data = tt)
+survf(fsurv,
+      "Survival curve according to age (OS) ",
+      tt$agec)
+```
+
+#### Qualité de vie
+```{r}
+#| label: fig-survtt-osqdv
+#| fig-cap: Survival curve according to quality of life (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~qdv , data = tt)
+survf(fsurv,
+      "Survival curve according to quality of life (OS) ",
+      tt$qdv)
+```
+
+
+
+#### Score OMS
+
+```{r}
+#| label: fig-survtt-osqdv
+#| fig-cap: Survival curve according to ECOG score (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~ecog +qdv , data = tt)
+survf(fsurv,
+      "Survival curve according to ECOG score (OS) ",
+      )
+```
+
+
+#### Score OMS + qualité de vie
+
+```{r}
+#| label: fig-survt-osqdv
+#| fig-cap: Survival curve according to ECOG score (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~ecog + qdv , data = tt)
+  ggsurvplot(fsurv,
+             title = "Survival curve according to ECOG score (OS)",
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             xlim = c(0, 37),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = "First line") %++%
+     scale_color_discrete(guide = guide_legend(nrow = 2, byrow = FALSE ))
+```
+ 
+
+
+### PFS
+
+#### Courbe globale
+
+```{r}
+#| label: fig-survtt-pfs
+#| fig-cap: Overall survival curve (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~1 , data = tt)
+ggsurvplot(fsurv,
+           title = "Survival curve (PFS)",
+           legend = "none",
+  palette = "jama",
+   conf.int = TRUE, 
+  surv.median.line = "hv", 
+  risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+  xlab = "Time in months") %++% 
+  labs(subtitle = "total population")
+```
+
+#### Relapse vs first line
+```{r}
+#| label: fig-survtt-pfs1
+#| fig-cap: Survival curve according to Relapse or not(PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~prem_ligne , data = tt)
+survf(fsurv,
+      "Survival curve according to Relapse or not (PFS)",
+      tt$prem_ligne)
+```
+
+#### initial treatment
+```{r}
+#| label: fig-survtt-pfs2
+#| fig-cap: Survival curve according to initial treatment (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~tt1 , data = tt)
+survf(fsurv,
+      "Survival curve according to initial treatment(PFS) ",
+      tt$tt1)
+```
+
+#### Age
+```{r}
+#| label: fig-survtt-pfs3
+#| fig-cap: Survival curve according to age (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~agec , data = tt)
+survf(fsurv,
+      "Survival curve according to age (OS) ",
+      tt$agec)
+```
+
+#### Qualité de vie
+```{r}
+#| label: fig-survtt-pfsqdv
+#| fig-cap: Survival curve according to quality of life (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~qdv , data = tt)
+survf(fsurv,
+      "Survival curve according to quality of life (OS) ",
+      tt$qdv)
+```
+
+
+
+#### Score OMS
+
+```{r}
+#| label: fig-survtt-pfsqdv
+#| fig-cap: Survival curve according to ECOG score (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~ecog +qdv , data = tt)
+survf(fsurv,
+      "Survival curve according to ECOG score (OS) ",
+      )
+```
+
+
+#### Score OMS + qualité de vie
+
+```{r}
+#| label: fig-survt-psfqdvoms
+#| fig-cap: Survival curve according to ECOG score (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~ecog + qdv , data = tt)
+  ggsurvplot(fsurv,
+             title = "Survival curve according to ECOG score (OS)",
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             xlim = c(0, 36),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = "First line") %++%
+     scale_color_discrete(guide = guide_legend(nrow = 2, byrow = FALSE ))
+```
+ 
+
+
+## Première ligne
+
+
+```{r}
+
+#| label: date-deces-tti
+
+#OS
+dd <- tti |> 
+  dplyr::select(date_inclusion,starts_with("date_fo"),date_death) |> 
+  rowwise() |> 
+  mutate(ddate = max(c_across(everything()), na.rm = TRUE)) |> 
+  ungroup() |> 
+  mutate(suivi = as.numeric(ddate -date_inclusion)/30.46) |> 
+  mutate(dcd = ifelse(is.na(date_death), 0,1))
+  
+  ttisurvos <- Surv(dd$suivi, dd$dcd)
+
+# PFS
+
+rl <- dd |> 
+   dplyr::select(starts_with("if_progressive_disease"),
+                 date_death) |> 
+  rowwise() |> 
+  mutate(ddate = min(c_across(everything()), na.rm = TRUE)) |> 
+  ungroup() |> 
+  mutate(dsuivi = dd$ddate) |> 
+  mutate(ddate1 = case_when(
+    ddate == Inf ~ dsuivi,
+    .default = ddate)) |> 
+  mutate(dcdr = ifelse(ddate == Inf, 0,1)) |> 
+  mutate(suivir = as.numeric(ddate1 -dd$date_inclusion)/30.46) 
+ 
+
+ttisurvpfs <- Surv(rl$suivir, rl$dcdr)
+
+pop = "First line"
+```
+
+
+### OS
+
+#### Courbe globale
+
+```{r}
+#| label: fig-survfl-os
+#| fig-cap: Overall survival curve (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvos~1 , data = tti)
+ggsurvplot(fsurv,
+           title = "Survival curve according to initial treatment (first line) ",
+           legend = "none",
+  palette = "jama",
+   conf.int = TRUE, 
+  surv.median.line = "hv", 
+  risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+  xlab = "Time in months") %++% 
+  labs(subtitle = pop)
+```
+
+
+#### initial treatment
+```{r}
+#| label: fig-survfl-os2
+#| fig-cap: Survival curve according to initial treatment (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvos~tt1 , data = tti)
+survf(fsurv,
+      "Survival curve according to initial treatment(OS) ",
+
+      tt$tt1)
+```
+
+#### Age
+```{r}
+#| label: fig-survfl-os3
+#| fig-cap: Survival curve according to age (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvos~agec , data = tti)
+survf(fsurv,
+      "Survival curve according to age (OS) ",
+      tt$agec)
+```
+
+#### TP53 status
+
+```{r}
+#| label: fig-survfl-os4
+#| fig-cap: Survival curve according to TP53 status (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvos~tp53_status , data = tti)
+survf(fsurv,
+      "Survival curve according to TP53 status (OS) ",
+      tt$tp53_status)
+```
+
+#### Qualité de vie
+```{r}
+#| label: fig-survfl-pfsqdv
+#| fig-cap: Survival curve according to quality of life (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvos~qdv , data = tti)
+survf(fsurv,
+      "Survival curve according to quality of life (OS) ",
+      tt$qdv)
+```
+
+
+#### Score OMS
+
+```{r}
+#| label: fig-survfl-pfsqdv
+#| fig-cap: Survival curve according to ECOG score (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvos~ecog +qdv , data = tti)
+survf(fsurv,
+      "Survival curve according to ECOG score (OS) ",
+      )
+```
+
+
+#### Score OMS + qualité de vie
+
+```{r}
+#| label: fig-survfl-pfsqdv
+#| fig-cap: Survival curve according to ECOG score (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvos~ecog + qdv , data = tti)
+  ggsurvplot(fsurv,
+             title = "Survival curve according to ECOG score (OS)",
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             xlim = c(0, 37),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = "First line") %++%
+     scale_color_discrete(guide = guide_legend(nrow = 2, byrow = FALSE ))
+```
+
+
+### PFS
+
+#### Courbe globale
+
+```{r}
+#| label: fig-survfl-pfs
+#| fig-cap: Overall survival curve (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvpfs~1 , data = tti)
+ggsurvplot(fsurv,
+           title = "Survival curve",
+           legend = "none",
+  palette = "jama",
+   conf.int = TRUE, 
+  surv.median.line = "hv", 
+ risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+  xlab = "Time in months") %++% 
+  labs(subtitle = pop)
+```
+
+
+#### initial treatment
+```{r}
+#| label: fig-survfl-pfs2
+#| fig-cap: Survival curve according to initial treatment (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvpfs~tt1 , data = tti)
+survf(fsurv,
+      "Survival curve according to initial treatment(PFS) ",
+      tt$tt1)
+```
+
+#### Age
+```{r}
+#| label: fig-survfl-pfs3
+#| fig-cap: Survival curve according to age (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvpfs~agec , data = tti)
+survf(fsurv,
+      "Survival curve according to age (OS) ",
+      tt$agec)
+```
+
+#### TP53 status
+```{r}
+#| label: fig-survfl-pfs4
+#| fig-cap: Survival curve according to TP53 status (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvpfs~tp53_status , data = tti)
+survf(fsurv,
+      "Survival curve according to TP53 status (OS) ",
+      tt$tp53_status)
+```
+
+#### Qualité de vie
+```{r}
+#| label: fig-survfl-pfsqdv
+#| fig-cap: Survival curve according to quality of life (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvpfs~qdv , data = tti)
+survf(fsurv,
+      "Survival curve according to quality of life (PFS) ",
+      tt$qdv)
+```
+
+
+
+#### Score OMS
+
+```{r}
+#| label: fig-survfl-pfsqdv
+#| fig-cap: Survival curve according to ECOG score (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvpfs~ecog +qdv , data = tti)
+survf(fsurv,
+      "Survival curve according to ECOG score (PFS) ",
+      )
+```
+
+
+#### Score OMS + qualité de vie
+
+```{r}
+#| label: fig-survfl-pfsqdv
+#| fig-cap: Survival curve according to ECOG score (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttisurvpfs~ecog + qdv , data = tti)
+  ggsurvplot(fsurv,
+             title = "Survival curve according to ECOG score (PFS)",
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             xlim = c(0, 37),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = "First line") %++%
+     scale_color_discrete(guide = guide_legend(nrow = 2, byrow = FALSE ))
+```
+ 
+```{r}
+coxph(ttisurvpfs~ecog + qdv  , data = tti) |>  
+  tbl_regression(exponentiate = TRUE) |> 
+     bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  add_n() |> 
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "omsqdvmulti", lg = FALSE) 
+
+```
+ 
+ 
+ 
+# Molécules
+
+```{r}
+tt |> 
+  mutate(mol = case_when(
+    str_detect(type_treatment_1,"venetoclax ") ~ "venetoclax associé",
+    type_treatment_1  == "venetoclax" ~ "venetoclax seul",
+    str_detect(type_treatment_1,"inib") ~ "BTKi",
+    str_detect(type_treatment_1,"mab") ~ "Immunothérapie",
+    .default = "Other"
+    )) |> 
+mutate(mol = fct_relevel(mol,
+    "venetoclax seul", "venetoclax associé", "BTKi", "Immunothérapie",
+    "Other"
+  )) |> 
+  tbl_hierarchical(
+    variables = c(mol, type_treatment_1),
+    by = prem_ligne,
+    denominator = tt,
+    id = id,
+    digits = everything() ~ list(p = 1),
+    overall_row = TRUE,
+  ) |> 
+  add_overall() |> 
+    modify_header(label = " ") |>
+  bold_labels() |> 
+  gexptabph(exp = expx, nomfich = classeur , nomsheet =
+  "Molecules", lg = FALSE)
+```
+
+# Survie à deux ans
+
+
+
+```{r}
+#| label: tbl-surv24s
+#| tbl-cap: "24-month survival (risk factors)"
+tt <- tt |> 
+  mutate(dct24 = paste0(patient_status_m06, patient_status_m12, patient_status_m18, patient_status_m24)) |> 
+  mutate(dct24 = case_when(
+    str_detect(dct24, "deceased") ~ "deceased",
+    str_sub(dct24, -2,-1) == "NA" ~ NA,
+    .default = "alive" )) |> 
+  mutate(dct24 = as.factor(dct24))
+
+tt |> 
+  dplyr::select(dct24,prem_ligne, agec, cirsc, ecog, 
+                tp53_status,igvh_status, cardio, renal_failure,
+                clear3, fit, cardiac_arrythmia, ischemic_heart_disease,
+                hypertension,stroke, tt1,qdv) |> 
+  tbl_summary(
+    by = dct24,
+    missing = "no"
+  ) |>
+  add_p() |> 
+  bold_p() |> 
+  tabph() |> 
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "surv24s")
+
+nna <- length(which(is.na(tt$dct24)))
+```
+
+Attention au très grand nombre de données manquantes pour la survie à 24 mois (n = `r nna`).
+
+```{r}
+#| label: tbl-surv24r
+#| tbl-cap: "24-month survival (risk factors)"
+
+glm(dct24 ~  ecog +fit + qdv + tt1,
+         data = tt,
+         family = "binomial") |>  
+  tbl_regression(exponentiate = TRUE) |> 
+     bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "surv24r", lg = FALSE) 
+```
+
+# Qualité de la réponse
+```{r}
+#| label: tbl-reponse
+#| tbl-cap: "If alive disease status"
+#| 
+tt |> 
+dplyr::select(starts_with("if_alive_disease")) |> 
+  dplyr::select(!if_alive_disease_status_m48) |>
+  pivot_longer(cols = everything(),
+               names_to = "Month",
+               values_to = "Reponse") |>
+mutate(Month  = fct_recode(Month,
+    "6" = "if_alive_disease_status_m06",
+    "12" = "if_alive_disease_status_m12",
+    "18" = "if_alive_disease_status_m18",
+    "24" = "if_alive_disease_status_m24",
+    "30" = "if_alive_disease_status_m30",
+    "36" = "if_alive_disease_status_m36",
+    "42" = "if_alive_disease_status_m42",
+    "48" = "if_alive_disease_status_m48"
+  )) |> 
+  
+  tbl_cross(Month, Reponse,
+    missing = "no", 
+    percent = "row"
+  ) |>
+  bold_labels() |> 
+  modify_caption("No data for M48") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "reponse")
+```

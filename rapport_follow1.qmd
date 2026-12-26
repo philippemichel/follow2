@@ -28,6 +28,7 @@ library("readODS")
 library("viridis")
 library("survival")
 library("survminer")
+library(missMDA)
 #
 load("datas/follow.RData")
 expx <- FALSE
@@ -284,7 +285,7 @@ tt |>
 tt |> 
   dplyr::select(prem_ligne, agec, cirsc, ecog, 
                 tp53_status,igvh_status, cardio, renal_failure,
-                clearc, fit, cardiac_arrythmia, ischemic_heart_disease,
+                clear3, fit, cardiac_arrythmia, ischemic_heart_disease,
                 hypertension,stroke, tt1 ) |> 
   tbl_summary(
     by = tt1,
@@ -306,9 +307,9 @@ tt |>
 #| tbl-cap: risk factors according to initial treatment (intial treatment)
 
 tti |> 
-dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog, 
+dplyr::select(prem_ligne, agec,cirsc, ecog, 
                 tp53_status,igvh_status, cardio, renal_failure,
-                clearc, fit, cardiac_arrythmia, ischemic_heart_disease,
+                clear3, fit, cardiac_arrythmia, ischemic_heart_disease,
                 hypertension,stroke, tt1, ) |> 
   tbl_summary(
     by = tt1,
@@ -332,7 +333,7 @@ dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog,
 ttr|> 
 dplyr::select(prem_ligne, agec, score_cirs,cirsc, ecog, 
                 tp53_status,igvh_status, cardio, renal_failure,
-                clearc, fit, cardiac_arrythmia, ischemic_heart_disease,
+                clear3, fit, cardiac_arrythmia, ischemic_heart_disease,
                 hypertension,stroke, tt1, ) |> 
   tbl_summary(
     by = tt1,
@@ -386,16 +387,12 @@ simple. Les effectifs pour le score ECOG ne sont assez importants pour pouvoir �
 
 ```{r}
 #| label: tbl-princ1multi
-#| tbl-cap: Initial Treatment - Regression (total)
+#| tbl-cap: Initial Treatment - Regression (total population)
 
-zz <- tt |> 
-  dplyr::filter(tt1 != "Other treatment") 
-
-glm(tt1 ~ prem_ligne+ agec + cardiac_arrythmia +
-    + cirsc + 
-           tp53_status , 
-         data = zz,
-         family = "binomial") |> 
+glm(tt1 ~  agec +prem_ligne +cardiac_arrythmia + 
+      ecog + cirsc + tp53_status + clear3 + stroke, 
+         data = tt,
+         family = "binomial") |>  
   tbl_regression(exponentiate = TRUE) |> 
      bold_labels() |> 
   bold_p() |>
@@ -404,7 +401,7 @@ glm(tt1 ~ prem_ligne+ agec + cardiac_arrythmia +
 
 ```
 
-L'âge et le statut  TP53 semblent avoir un lien avec le traitement initial
+L'âge (> 90 ans) et le statut  TP53 semblent avoir un lien avec le traitement initial
 (les patients mutés en TP 53 sont peu traités par venetoclax). 
 Les patients ayant été traités antérieurement par BTK inhibitor 
 ou en première_ligne sont plus souvent traités par venetoclax en première ligne 
@@ -621,7 +618,7 @@ dates <- tti |>
 
 dmax <-  apply(dates, 1, max, na.rm=TRUE)
 dmax <- ymd(dmax)
-ttisuiv <- suivi <- as.numeric(dmax - tti$date_inclusion)/30.42
+ttisuiv <- suivi <- as.numeric(dmax - tti$date_inclusion)c
 ttidcd <- dcd <- ifelse(is.na(tti$date_death), 1, 2)
 tti <- tti |> 
   mutate(att = as.factor(if_else(if_alive_treatment_m06 == "off treatment", "Discontinuation", "Continuation")))
@@ -716,7 +713,7 @@ ggsurvplot(fsurv,
            title = "Survival curve according to initial treatment (first line) ",
   legend.title = "Initial treatment",
   palette = "jama",
-  conf.int = FALSE,  
+   conf.int = FALSE, 
   surv.median.line = "hv",
   pval = TRUE,
     legend.labs = levels(tt$tt1),
@@ -962,7 +959,7 @@ Analyse sur les patients en première ligne. (n = `r nrow(tti)`).
 #| tbl-cap: "Survival: Multivariate analysis (Cox model)"
 
 
-cox1 <- coxph(Surv(ttisuiv, ttidcd) ~ clearc + qdv + 
+cox1 <- coxph(Surv(ttisuiv, ttidcd) ~ clear3 + qdv + 
         tt1 + cardiac_arrythmia + ecog +
         tp53_status + igvh_status, data = tti, 
         tie = "efron")
