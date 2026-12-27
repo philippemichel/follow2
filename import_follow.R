@@ -197,15 +197,18 @@ qdv <- qdv |>
   ))
 
 qdv <- qdv |>
-  mutate(qdv = as.factor(if_else(en < 70, "Poor", "Good")))
+  mutate(qdv = as.factor(if_else(en < 70, "Poor", "Good"))) |>
+  mutate (anxc= as.numeric(anxiete))
 aa <- qdv |>
   dplyr::filter(mois == "Inclusion") |>
-  dplyr::select(id, en, qdv)
+  dplyr::select(id, en, qdv,anxiete,anxc)
 tt <- tt |>
   left_join(aa, by = "id")
 
 var_label(qdv$qdv) <- "Quality of life"
 var_label(tt$qdv) <- "Quality of life"
+var_label(tt$anxiete) <- "Anxiety"
+var_label(tt$anxc) <- "Anxiety"
 #
 #------------------------------------------------------
 #   Save

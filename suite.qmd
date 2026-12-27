@@ -835,3 +835,254 @@ mutate(Month  = fct_recode(Month,
   modify_caption("No data for M48") |>
   gexptabph(exp = expx, nomfich = classeur , nomsheet = "reponse")
 ```
+
+
+
+
+# Tolérance
+
+
+
+```{r}
+
+#| label: finprema
+
+zz <- tt |>
+  mutate(type_treatment_1 = as.factor(type_treatment_1)) |>
+  mutate(duree_tt = fct_recode(type_treatment_1,
+    "5000" = "acalabrutinib",
+    "5000" = "acalabrutinib obinutuzumab",
+    "5000" = "chloraminophène",
+    "5000" = "ibrutinib",
+    "5000" = "ibrutinib venetoclax",
+    "5000" = "idelalisib",
+    "5000" = "obinutuzumab",
+    "5000" = "obinutuzumab chloraminophene",
+    "5000" = "rituximab",
+    "365" = "rituximab chloraminophène",
+    "183" = "rituximab cyclophosphamide",
+    "5000" = "venetoclax",
+    "365" = "venetoclax obinutuzumab",
+    "730" = "venetoclax rituximab",
+    "5000" = "zanubrutinib"
+  )) |>
+  mutate(duree_tt = as.numeric(as.character(duree_tt)))
+
+finx <- zz |>
+  dplyr::select(starts_with("if_alive_treatment")) |>
+  mutate(across(everything(), ~ if_else(.x == "off treatment", 1, 0))) |>
+  mutate(m06 = if_alive_treatment_m06 * 180) |>
+  mutate(m12 = if_alive_treatment_m12 * 360) |>
+  mutate(m18 = if_alive_treatment_m18 * 540) |>
+  mutate(m24 = if_alive_treatment_m24 * 700) |>
+  mutate(m30 = if_alive_treatment_m30 * 900) |>
+  mutate(m36 = if_alive_treatment_m36 * 1080) |>
+  mutate(m42 = if_alive_treatment_m42 * 1260) |>
+  mutate(m48 = if_alive_treatment_m48 * 1440) |>
+  dplyr::select(m06:m42) |>
+  rowwise() |>
+  mutate(ff = max(c_across(m06:m42), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(ff = case_when(
+    ff == 0 ~ 6000,
+    .default = ff
+  ))
+tt <- zz |> 
+  mutate(fin = finx$ff) |>
+  mutate(finprema = if_else(fin < duree_tt, "yes", "no")) |>
+  mutate(finprema = case_when(
+         fin == -Inf ~ NA,
+         fin < duree_tt ~"yes",
+         .default = "no")) |>
+  mutate(finprema = as.factor(finprema)) |>
+  mutate(type_treatment_1 = case_when(
+    type_treatment_1 %in% c(
+      "rituximab chloraminophène",
+      "rituximab cyclophosphamide",
+      "venetoclax obinutuzumab",
+      "venetoclax rituximab"
+    ) ~ type_treatment_1,
+    .default = "Other treatment"
+  )) 
+  
+```
+
+La fin prématurée du traitement sur mauvaise tolérance a été calculée en se basant sur les durées prévues suivantes :
+
+- Chlorambucil ritux ou obinu 12 mois
+- Venetoclax obinu 12 mois
+- Ventoclax ritux 24 mois 
+- Ritux endoxan 6 mois 
+
+## Facteurs prédictifs
+
+
+```{r}
+#| label: tbl-diminution
+#| tbl-cap: "Stopping treatment early : risk factors"
+
+tt |> 
+dplyr::select(prem_ligne, agec, cirsc, ecog, qdv,
+                tp53_status,igvh_status, cardio,cardiac_arrythmia,
+                clear3, fit,  ischemic_heart_disease,
+                hypertension,stroke, tt1, finprema ) |> 
+  tbl_summary(
+    by = finprema,
+    percent = "row",
+    missing = "no"
+  ) |>
+  add_p() |> 
+  bold_p() |> 
+       bold_labels() |>
+   modify_spanning_header(c("stat_1", "stat_2") ~ "**Stopping treatment early**") |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "diminution")
+  
+```
+
+
+
+## Survie 
+
+```{r}
+#| label: fig-survtt-finpremaos
+#| fig-cap: Survival curve according to stopping treatment early (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~finprema , data = tt)
+survf(fsurv,
+      "Survival curve according to stopping treatment early (OS)",
+      tt$finprema 
+      )
+```
+
+```{r}
+#| label: fig-survtt-finpremapfs
+#| fig-cap: Survival curve according to stopping treatment early (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~finprema , data = tt)
+survf(fsurv,
+      "Survival curve according to stopping treatment early (PFS)",
+      tt$finprema 
+      )
+```
+
+## Anxiété et qualité de vie vs arrêt de tt
+
+```{r}
+#| label: tbl-anxfintt
+#| tbl-cap: "Anxiety and quality of life vs stopping treatment early"
+
+tt |> 
+  dplyr::select(finprema, anxiete, qdv ) |>
+  tbl_summary(by = finprema,
+              missing = "no",
+              percent = "column") |>
+  add_p() |> 
+  modify_spanning_header(c("stat_1", "stat_2") ~ "**Stopping treatment early**") |>
+  bold_p() |>
+  tabph() 
+```
+
+
+
+# Réduction de doses
+
+
+```{r}
+#| label: prepa-reduc
+zz <- tt |> 
+dplyr::select(starts_with("if_treatment_ongoing_dosage_reduction")) |> 
+  mutate(across(everything(), ~ if_else(.x == "yes",1,0))) |> 
+rowwise() |> 
+  mutate(reduc = sum(c_across(1:8), na.rm = TRUE)) |> 
+  mutate(reduc = if_else(reduc > 0, "yes", "no")) |> 
+  mutate(reduc = as.factor(reduc)) |> 
+  ungroup()
+tt$reduc <- zz$reduc
+```
+
+## Facteurs prédictifs
+
+
+```{r}
+#| label: tbl-diminution
+#| tbl-cap: "Dose reduction : risk factors"
+
+tt |> 
+dplyr::select(prem_ligne, agec, cirsc, ecog, qdv,
+                tp53_status,igvh_status, cardio,cardiac_arrythmia,
+                clear3, fit,  ischemic_heart_disease,
+                hypertension,stroke, tt1, reduc ) |> 
+  tbl_summary(
+    by = reduc,
+    percent = "row",
+    missing = "no"
+  ) |>
+  add_p() |> 
+  bold_p() |> 
+       bold_labels() |>
+   modify_spanning_header(c("stat_1", "stat_2") ~ "**Dose reduction**") |>
+       modify_header(label ~ " ") |>
+  gexptabph(exp = expx, nomfich = classeur , nomsheet = "diminution")
+  
+```
+
+
+
+## Survie selon réduction de doses
+
+```{r}
+#| label: fig-survtt-reducos
+#| fig-cap: Survival curve according to dose reduction (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~reduc , data = tt)
+survf(fsurv,
+      "Survival curve according to stopping treatment early (OS)",
+      tt$reduc 
+      )
+```
+
+```{r}
+#| label: fig-survtt-reducpfs
+#| fig-cap: Survival curve according to dose reduction (PFS)
+#| fig-asp: 1
+
+
+fsurv <- survfit(ttsurvpfs~reduc , data = tt)
+survf(fsurv,
+      "Survival curve according to stopping treatment early (PFS)",
+      tt$reduc 
+      )
+```
+
+# Anxiété
+
+```{r}
+#| label: fig-survtt-finpremaos
+#| fig-cap: Survival curve according to anxiety (OS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvos~anxiete , data = tt)
+survf(fsurv,
+      "Survival curve according to anxiety (OS)",
+      tt$anxiete
+      )
+```
+
+```{r}
+#| label: fig-survtt-finpremapfs
+#| fig-cap: Survival curve according to anxiety (PFS)
+#| fig-asp: 1
+
+fsurv <- survfit(ttsurvpfs~anxiete , data = tt)
+survf(fsurv,
+      "Survival curve according to anxiety (PFS)",
+      tt$anxiete 
+      )
+```
+
+
+
