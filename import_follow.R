@@ -2,7 +2,7 @@
 #
 # Title : Import Follow Data
 #    By : PhM
-#  Date : 2026-11-26
+#  Date : 2026-12-28
 #
 #  ------------------------------------------------------------------------
 rm(list = ls())
@@ -10,6 +10,7 @@ rm(list = ls())
 library(baseph)
 library(janitor)
 library(readODS)
+library(survival)
 library(lubridate)
 library(tidyverse)
 library(labelled)
@@ -23,13 +24,13 @@ tt <- read_ods("datas/FOLLOW.ods", sheet = 1, na = nn) |>
   mutate(across(is.character, as.factor)) |>
   mutate(across(starts_with("date"), mdy)) |>
   mutate(date_naiss = dmy(paste0("15/", month_birth, "/", year_birth))) |>
-  mutate(age = round(as.numeric(date_inclusion - date_naiss) / 365.25, 0)) |>
+  mutate(age = floor(as.numeric(date_inclusion - date_naiss) / 365.25)) |>
   relocate(age, .after = "sex") |>
   rename(id = patient) |>
   mutate(id = as.factor(id)) |>
   dplyr::filter(age > 79) |>
   mutate(agec = cut(age, c(00, 84, 89, 100),
-    labels = c("80-84", "85-89", "90 et plus")
+                    labels = c("80-84", "85-89", "90 et plus")
   )) |>
   mutate(across(where(is.factor), fct_drop)) |>
   dplyr::select(-c(month_birth, year_birth, date_naiss)) |>
@@ -43,15 +44,15 @@ tt <- read_ods("datas/FOLLOW.ods", sheet = 1, na = nn) |>
     "unmutated", "mutated"
   )) |>
   mutate(ecog = fct_recode(ecog,
-    "0, 1" = "0",
-    "0, 1" = "1",
-    "2, 3, 4" = "2",
-    "2, 3, 4" = "3"
+                           "0, 1" = "0",
+                           "0, 1" = "1",
+                           "2, 3, 4" = "2",
+                           "2, 3, 4" = "3"
   )) |>
   mutate(
     prem_ligne =
       as.factor(ifelse(patient_receive_a_treatment == "yes", "Relapse",
-        "First line"
+                       "First line"
       ))
   )
 # bn <- read_ods("datas/FOLLOW.ods", sheet = 2)
@@ -76,10 +77,10 @@ tt <- tt |>
   mutate(type_treatment_1 = tolower(type_treatment_1)) |>
   mutate(type_treatment_1 = as.factor(type_treatment_1)) |>
   mutate(tt1 = case_when(
-    str_detect(type_treatment_1, "venetocl") ~ "venetoclax",
-    str_detect(type_treatment_1, "inib") ~ "BTKi",
-    type_treatment_1 == "Other" ~ "Other",
-    TRUE ~ "Other treatment"
+    is.na(type_treatment_1)                    ~ NA_character_,
+    str_detect(type_treatment_1, "venetoclax") ~ "venetoclax",
+    str_detect(type_treatment_1, "inib")       ~ "BTKi",
+    .default = "Other treatment"
   )) |>
   mutate(tt1 = fct_relevel(tt1, "BTKi", "venetoclax", "Other treatment")) |>
   dplyr::select(!if_other_explain) |>
@@ -101,10 +102,10 @@ tt <- tt |>
     .default = NA
   )) |>
   mutate(clear3 = cut(clear,
-                             include.lowest = TRUE,
-                             right = FALSE,
-                             dig.lab = 4,
-                             breaks = c(0, 50, 70, 10000)
+                      include.lowest = TRUE,
+                      right = FALSE,
+                      dig.lab = 4,
+                      breaks = c(0, 50, 70, 10000)
   )) |>
   mutate(across(is.character, as.factor))
 
@@ -209,11 +210,74 @@ var_label(qdv$qdv) <- "Quality of life"
 var_label(tt$qdv) <- "Quality of life"
 var_label(tt$anxiete) <- "Anxiety"
 var_label(tt$anxc) <- "Anxiety"
+
+#--------------------------------------------------------
+#Survies
+#---------------------------------------------------------
+#OS
+dd <- tt |>
+  dplyr::select(date_inclusion,starts_with("date_fo"),date_death) |>
+  rowwise() |>
+  mutate(ddate = max(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(suivi = as.numeric(ddate -date_inclusion)/30.46) |>
+  mutate(dcd = ifelse(is.na(date_death), 0,1))
+ttsurvos <- Surv(dd$suivi, dd$dcd)
+
+# PFS
+
+rl <- tt |>
+  dplyr::select(starts_with("if_progressive_disease"),
+                date_death) |>
+  rowwise() |>
+  mutate(ddate = min(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(dsuivi = dd$ddate) |>
+  mutate(ddate1 = case_when(
+    ddate == Inf ~ dsuivi,
+    .default = ddate)) |>
+  mutate(dcdr = ifelse(ddate == Inf, 0,1)) |>
+  mutate(suivir = as.numeric(ddate1 -tt$date_inclusion)/30.46)
+
+ttsurvpfs <- Surv(rl$suivir, rl$dcdr)
+
+# First line
+#OS
+tti <- tt |>
+  dplyr::filter(prem_ligne == "First line")
+
+dd <- tti |>
+  dplyr::select(date_inclusion,starts_with("date_fo"),date_death) |>
+  rowwise() |>
+  mutate(ddate = max(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(suivi = as.numeric(ddate -date_inclusion)/30.46) |>
+  mutate(dcd = ifelse(is.na(date_death), 0,1))
+
+ttisurvos <- Surv(dd$suivi, dd$dcd)
+
+# PFS
+
+rl <- dd |>
+  dplyr::select(starts_with("if_progressive_disease"),
+                date_death) |>
+  rowwise() |>
+  mutate(ddate = min(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(dsuivi = dd$ddate) |>
+  mutate(ddate1 = case_when(
+    ddate == Inf ~ dsuivi,
+    .default = ddate)) |>
+  mutate(dcdr = ifelse(ddate == Inf, 0,1)) |>
+  mutate(suivir = as.numeric(ddate1 -dd$date_inclusion)/30.46)
+
+
+ttisurvpfs <- Surv(rl$suivir, rl$dcdr)
 #
 #------------------------------------------------------
 #   Save
 #-------------------------------------------------------
 #
-save(tt, qdv, file = "datas/follow.RData")
+save(tt, qdv, ttsurvos, ttsurvpfs, ttisurvos,ttisurvpfs,
+     file = "datas/follow.RData")
 rm(list = ls())
-load("datas/follow.RData")

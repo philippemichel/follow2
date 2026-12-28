@@ -1,5 +1,5 @@
 ---
-subtitle: "Rapport statistique V1.6"
+subtitle: "Rapport statistique V1.7"
 #cache: false
 ---
 
@@ -32,7 +32,7 @@ library(missMDA)
 #
 load("datas/follow.RData")
 expx <- FALSE
-classeur <- "follow_2412.ods"
+classeur <- "follow_2812.ods"
 #
 ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
 stt <- list(
@@ -55,30 +55,41 @@ tabph <- function(df){
 }
 ```
 
-\bigskip
+```{r}
+#| label: macro-surv
 
-\begin{notebox}[Attention !]
-Les nouveautés sont eà la fin  du document.
-\end{notebox}
-
-\bigskip
-
-\begin{notebox}[Attention !]
-Pour toutes les variables binaire (oui/non), seul le code "`Oui`" est présenté dans la plupart des tableaux.
-\end{notebox}
-
-Sont considérés comme `Traitement fixe` les patients ayant reçu un traitement 
-comportant du venetoclax et comme `Traitement variable` les autres.
+survf <- function(fsurv = fsurv,title, group){
+  ggsurvplot(fsurv,
+             title = title,
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             legend.labs = levels(droplevels(group)),
+             xlim = c(0, 36),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = pop) 
+}
+```
 
 # Validation de la population
 
-Le tableau sur le suivi des patient après    l'inclusion (20260630_Extraction FOLLOW.xlsx & celui sur le traitement initial (/home/philm/usrc/follow2/datas/reserve/20260715_Extraction Follow n°2_Lignes antérieures_Binet_Date diag_Richter.xlsx) ne prennent pas en compte exactement les mêmes patients. L'analyse se base sur les patients inclus avec suivi.
-
-Pour le patient 2068872 aucune donnée n'est remplie, il est donc exclu de l'analyse. 
-
-Les patients pour lequelqse le traitement initial est inconnu ont été exclus de l'analyse.
-
-L'échantillon comporte `r nrow(tt)` cas.
 
 ## Données manquantes
 
@@ -114,10 +125,6 @@ theme_phm <- function(bs = 13) {
     )
 }
 ```
-
-
-les données concernant la créatinine & les diverses estimations de la clearance sont très mal remplies. 
-
 
 
 # Description de la population
@@ -465,12 +472,11 @@ tabph() |>
   
 ```
 
-Sur ce petit échantillon le nombre de patients ayant du avoir leurs doses diminuées ne semble pas lié au traitement initial.
 
 
 ### Interruption temporaire du traitement
 
-On considère comme `"interruption temporaire"` tout patient ayant eu une interruption du traitement quelque soit la date mais pour lequel un traitement est de nouveau noté ensuite. 
+
 
 ```{r}
 #| label: tbl-stoptt
@@ -529,11 +535,10 @@ itemp |>
 
 ```
 
-À noter la dernière interruption temporaire a eu lieu à 24 mois.
 
 ### Toxicité
 
-On compte les arrêts de traitement liés à la toxicité (ie noté `Toxiciy` dans les colonnes `If off treatment, reason for treatment discontinuation`)
+
 
 ```{r}
 #| label: tbl-toxic
@@ -576,7 +581,7 @@ tabph() |>
     pexptabph(exp = expx, nomfich = classeur , nomsheet = "rech-choix", lg = TRUE) 
 ```
 
-Pas de différence significative pour le choix du traitement entre première ligne & rechute.
+
 
 ## Population
 
@@ -600,56 +605,13 @@ tabph() |>
   pexptabph(exp = expx, nomfich = classeur , nomsheet = "ech-popu", lg = TRUE) 
 ```
 
-Les patients en première ligne sont plus souvent porteurs de la mutation IGVH.
 
 # Courbes de survie
 
-Pour les courbes de survies n'atteignant pas la médiane, le calcul de celle ci est impossible. 
 
 Toutes les courbes prennent en compte **décès ou rechute (PFS)**. 
 
-```{r}
-#| label: prepa_courbes
 
-
-
-dates <- tti |> 
-  dplyr::select(starts_with("date_follow"),date_death) 
-
-dmax <-  apply(dates, 1, max, na.rm=TRUE)
-dmax <- ymd(dmax)
-ttisuiv <- suivi <- as.numeric(dmax - tti$date_inclusion)c
-ttidcd <- dcd <- ifelse(is.na(tti$date_death), 1, 2)
-tti <- tti |> 
-  mutate(att = as.factor(if_else(if_alive_treatment_m06 == "off treatment", "Discontinuation", "Continuation")))
-
-ttisurv <- Surv(suivi, dcd)
-
-ttr <- tt |> 
-dplyr::filter(prem_ligne != "First line") 
-dates <- ttr |>
-  dplyr::select(starts_with("date_follow"),date_death) 
-
-dmax <-  apply(dates, 1, max, na.rm=TRUE)
-dmax <- ymd(dmax)
-ttrsuiv <- suivi <- as.numeric(dmax - ttr$date_inclusion)/30.42
-ttrdcd <- dcd <- ifelse(is.na(ttr$date_death), 1, 2)
-
-ttrsurv <- Surv(suivi, dcd)
-
-
-
-dates <- tt |> 
-  dplyr::select(starts_with("date_follow"),date_death) 
-
-dmax <-  apply(dates, 1, max, na.rm=TRUE)
-dmax <- ymd(dmax)
-ttsuiv <- suivi <- as.numeric(dmax - tt$date_inclusion)/30.42
-ttdcd <- dcd <- ifelse(is.na(tt$date_death), 1, 2)
-
-ttsurv <- Surv(suivi, dcd)
-
-```
 
 ## Courbe globale
 
@@ -660,16 +622,33 @@ Population totale
 #| fig-cap: Overall survival curve (PFS)
 #| fig-asp: 1
 
-fsurv <- survfit(ttsurv~1 , data = tt)
+pop = "Total population"
+
+fsurv <- survfit(ttisurvpfs~1 , data = tti)
+ggsurvplot(fsurv,
+           title = "Overall survival curve",
+           legend = "none",
+  palette = "jama",
+   conf.int = TRUE, 
+  surv.median.line = "hv", 
+ risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+  xlab = "Time in months") %++% 
+  labs(subtitle = pop)
+
 medsurv <- meds(fsurv$time)
 
-ggsurvplot(fsurv,
-           palette = "jama",
-           risk.table = FALSE,
-           surv.median.line = "h",
-           xlab = "Time in months", 
-           legend = "none",
-title = "Overall survival curve")
 ```
 
 La médiane de suivi PFS est de `r medsurv` mois.
@@ -682,20 +661,10 @@ La médiane de suivi PFS est de `r medsurv` mois.
 #| fig-asp: 1
 #| eval: false
 
-
-fsurv <- survfit(ttsurv~prem_ligne , data = tt)
-ggsurvplot(fsurv,
-           title = "Progression-free survival by baseline status(PFS)",
-  palette = "jama",
-  conf.int = TRUE,  
-  pval = TRUE,           
-  risk.table = TRUE,
-  legend.title = "",
-  legend.labs = 
-    c("First-line treatment", "Relapse"),
-  risk.table.height = 0.3,
-  xlab = "Time in months",
-  ggtheme=theme_minimal()) 
+fsurv <- survfit(ttsurvpfs~prem_ligne , data = tt)
+survf(fsurv,
+      "Progression-free survival by baseline status (PFS)",
+      tt$prem_ligne)
 ```
 
 
@@ -708,68 +677,28 @@ ggsurvplot(fsurv,
 #| fig-cap: Survival curve according to initial treatment
 #| fig-asp: 1
 
-fsurv <- survfit(ttisurv~tt1 , data = tti)
-ggsurvplot(fsurv,
-           title = "Survival curve according to initial treatment (first line) ",
-  legend.title = "Initial treatment",
-  palette = "jama",
-   conf.int = FALSE, 
-  surv.median.line = "hv",
-  pval = TRUE,
-    legend.labs = levels(tt$tt1),
-  risk.table = TRUE,
-  risk.table.height = 0.3,
-  xlab = "Time in months") %++% 
-  labs(subtitle = "First Line")
+fsurv <- survfit(ttisurvpfs~tt1 , data = tti)
+survf(fsurv,
+      "Survival curve according to initial treatment (first line)",
+      tt$tt1)
 ```
-
-### Rechute
-
-```{r}
-#| label: fig-survie3r
-#| fig-cap: Survival curve according to initial treatment (relapse)
-#| fig-asp: 1
-
-fsurv <- survfit(ttrsurv~tt1 , data = ttr)
-ggsurvplot(fsurv,
-  title = "Survival curve according to initial treatment (relapse)",
-  legend.title = "Initial treatment",
-  palette = "jama",
-  conf.int = FALSE,  
-  surv.median.line = "hv",
-  pval = TRUE,
-    legend.labs = levels(tt$tt1),
-  risk.table = TRUE,
-  risk.table.height = 0.3,
-  xlab = "Time in months")  %++% 
-  labs(subtitle = "Relapse")
-```
-
 
 ## Courbe traitement Âge
 
  Première ligne
+
  
 ```{r}
 #| label: fig-survie4
 #| fig-cap: Survival curve according to age (first line)
 #| fig-asp: 1
 
-fsurv <- survfit(ttisurv ~ agec, data = tti)
-ggsurvplot(fsurv,
-  title = "Survival curve according to age (PFS)",
-  palette = "jama",
-  conf.int = FALSE,
-  surv.median.line = "hv",
-  pval = TRUE,
-  legend.title = "Age (Years)",
-  legend.labs =
-    c("80-84", "85-89", "90 & +"),
-  risk.table = TRUE,
-  risk.table.height = 0.3,
-  xlab = "Time in months"
-) %++% 
-  labs(subtitle = "First Line")
+pop = "First Line"
+
+fsurv <- survfit(ttisurvpfs ~ agec, data = tti)
+survf(fsurv,
+      "Survival curve according to age (PFS)",
+      tt$agec)
 ```
 
 # Compléments 
@@ -802,17 +731,9 @@ ttpsurv <- Surv(suivi, dcd)
 
 
 fsurv <- survfit(ttpsurv~tt1, data = ttp)
-ggsurvplot(fsurv,
-           title = "Survival curve according to initial treatment",
- #          legend.title = "Initial treatment",
-  palette = "jama",
-  conf.int = FALSE,  
-  pval = TRUE,           
-  risk.table = TRUE,
-  risk.table.height = 0.3,
-  xlab = "Time in months",
-  ggtheme=theme_minimal())  %++% 
-  labs(subtitle = "Patients TP53 unmutated - First Line")
+survf(fsurv,
+      "Survival curve (PFS) according to initial treatment (patients TP53 unmutated) ",
+      tt$tt1)
 ```
 
 ## Survie si arrêt précoce (6 mois) du traitement
@@ -823,26 +744,18 @@ ggsurvplot(fsurv,
 #| fig-asp: 1
 #| eval: true
 
-fsurv <- survfit(ttisurv~att, data = tti)
-ggsurvplot(fsurv,
-           title = "Survival curve according to discontinuation of treatment at 6 months",
-           legend.title = "Treatment at 6 months",
-  palette = "jama",
-  conf.int = TRUE,  
-  pval = TRUE,           
-  risk.table = TRUE,
-  risk.table.height = 0.3,
-  xlab = "Time in months",
-  ggtheme=theme_minimal())  %++% 
-  labs(subtitle = "Initial treatment - First line")
+tti <- tti |> 
+  mutate(att = as.factor(if_else(if_alive_treatment_m06 == "off treatment", "Discontinuation", "Continuation"))) 
+
+
+fsurv <- survfit(ttisurvpfs~att, data = tti)
+survf(fsurv,
+      "Survival curve according to discontinuation of treatment at 6 months (PFS)",
+      tti$att)
+
 ```
 
 ## Corrélation score OMS & EN
-
-La donnée `Échelle numérique` n'est disponible à l'inclusion que 
-pour 160 patients.
-
-La corrélation entre l'évaluation du médecin & celle du patient est très mauvaise. 
 
 ```{r}
 #| label: tbl-oms-en
@@ -862,22 +775,6 @@ tt |>
 ```
 
 
-```{r}
-#| label: fig-survie5
-#| fig-cap: Survival curve according to age (first line)
-#| fig-asp: 1
-
-fsurv <- survfit(ttsurv ~ agec + tt1 + qdv, data = tt)
-ggsurvplot(fsurv,
-  title = "Survival curve according to age (first line)",
-  conf.int = FALSE,
-  surv.median.line = "hv",
-  pval = TRUE,
-    risk.table = TRUE,
-  xlab = "Time in months"
-)
-  
-```
 
 ## Arrêt de traitement selon le traitement initial
 
@@ -951,6 +848,7 @@ zz |>
 
 ## Survie (PFS)- Corrélations
 
+*modèle de Cox*
 
 Analyse sur les patients en première ligne. (n = `r nrow(tti)`). 
 
@@ -959,11 +857,9 @@ Analyse sur les patients en première ligne. (n = `r nrow(tti)`).
 #| tbl-cap: "Survival: Multivariate analysis (Cox model)"
 
 
-cox1 <- coxph(Surv(ttisuiv, ttidcd) ~ clear3 + qdv + 
+cox1 <- coxph(ttisurvpfs ~ clear3 + qdv + 
         tt1 + cardiac_arrythmia + ecog +
-        tp53_status + igvh_status, data = tti, 
-        tie = "efron")
-
+        tp53_status + igvh_status, data = tti)
 cox1 |> 
 tbl_regression(exponentiate = TRUE) |> 
    bold_labels() |> 
