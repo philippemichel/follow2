@@ -24,7 +24,7 @@ tt <- read_ods("datas/FOLLOW.ods", sheet = 1, na = nn) |>
   mutate(across(is.character, as.factor)) |>
   mutate(across(starts_with("date"), mdy)) |>
   mutate(date_naiss = dmy(paste0("15/", month_birth, "/", year_birth))) |>
-  mutate(age = floor(as.numeric(date_inclusion - date_naiss) / 365.25)) |>
+  mutate(age = round(as.numeric(date_inclusion - date_naiss) / 365.25),0) |>
   relocate(age, .after = "sex") |>
   rename(id = patient) |>
   mutate(id = as.factor(id)) |>

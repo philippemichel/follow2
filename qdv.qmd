@@ -1,5 +1,5 @@
 ---
-subtitle: "Qualité de vie V1.0"
+subtitle: "Qualité de vie V2.0"
 ---
 
 
@@ -28,7 +28,7 @@ library("survminer")
 #
 load("datas/follow.RData")
 expx <- FALSE
-classeur <- "follow_qdv1.ods"
+classeur <- "qdv2.ods"
 # if (exp){system(paste0("rm -f ",classeur))}
 #
 ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
@@ -50,8 +50,8 @@ qdv <- read_ods("datas/qdv.ods", sheet = 1) |>
   clean_names() |>
   drop_na(date_quest) |> 
   mutate(across(is.character, as.factor)) |>
-  mutate(id = as.factor(id)) |> 
-  mutate(date_quest = mdy(date_quest))
+  mutate(id = as.factor(id)) 
+
 #
 zz <- tt |>
          dplyr::select(id,tt1, date_inclusion, prem_ligne, agec) 
@@ -63,11 +63,11 @@ zz <- tt |>
    mutate(mois = case_when(
      mm <= 0 ~ "Inclusion",
      mm >= 3 & mm <= 8 ~ "M 6",
-     mm > 8 & mm <= 15 ~ "M 12",
-     mm > 15 & mm <= 21 ~ "M 18",
-     mm > 21 & mm <= 27 ~ "M 24",
-     mm > 27 & mm <= 33 ~ "M 30",
-     mm > 33 & mm <= 39 ~ "M 36",
+     mm > 9 & mm <= 14 ~ "M 12",
+     mm > 15 & mm <= 20 ~ "M 18",
+     mm > 21 & mm <= 26 ~ "M 24",
+     mm > 27 & mm <= 32 ~ "M 30",
+     mm > 33 & mm <= 38 ~ "M 36",
      mm > 39 & mm <= 45 ~ "M 42",
      .default = NULL
    )) |> 
@@ -153,13 +153,18 @@ tabnf <- function(tt = qdv, x, pa, nom) {
 #
 figl <- function(tt = qdv, x, tit = "") {
 zz <- qdv |> 
-  dplyr::select({{x}},mois) |> 
+  dplyr::select({{x}},mois,id) |> 
+    drop_na() |> 
+  mutate(mmid = paste0(id,mois)) |> 
+  distinct(mmid, .keep_all = TRUE) |> 
+  dplyr::select(-mmid) |>
   drop_na(mois) |> 
   pivot_wider(names_from = mois, values_from = {{x}}) |> 
   janitor::clean_names() |> 
-  dplyr::select("inclusion", "x6_mois","x12_mois" ,"x18_mois" , "x24_mois" ,  
-                "x30_mois", "x36_mois" , "x42_mois")
-var_label(zz) <- c("Inclusion","6","12", "18","24","30","36","42")
+ dplyr::select("inclusion", "m_6","m_12" ,"m_18" , "m_24" ,  
+                "m_30", "m_36")
+
+var_label(zz) <- c("Inclusion","6","12", "18","24","30","36")
   
 gglikert(zz, 
          cutoff = 1) +
@@ -167,6 +172,41 @@ gglikert(zz,
   guides(fill = guide_legend(nrow = 5)) +
   labs(title =tit)
 
+
+}
+```
+
+
+```{r}
+#| label: macro-surv
+
+survf <- function(fsurv = fsurv,title, group){
+  ggsurvplot(fsurv,
+             title = title,
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             legend.labs = levels(droplevels(group)),
+             xlim = c(0, 36),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = pop) 
 }
 ```
 
@@ -203,7 +243,6 @@ figl(x = mobilite, tit = "Mobilité")
 
 ## AUTONOMIE DE LA PERSONNE
 
-|
 ```{r}
 #| label: tbl-autonomie
 #| tbl-cap: Autonomie
@@ -215,7 +254,6 @@ qdv |>
    bold_labels() |>
        modify_header(label ~ " ") |>
   gexptabph(exp = expx, nomfich = classeur , nomsheet = "autonomie")
-
 ```
 
 ```{r}
@@ -307,13 +345,15 @@ figl(x = anxiete, tit ="Anxiété/dépression")
 
 # Score global vs traitement
 
+On prend en compte que les réponses à 6 & 12 mois. 
+
 ```{r}
 #| label: tbl-scorett1
 #| tbl-cap: Score global vs traitement
 
 
  qdv |> 
-   dplyr::filter(mois %in% c("6", "12")) |>
+   dplyr::filter(mois %in% c("M 6", "M 12")) |>
    mutate(mobilite = as.numeric(mobilite)) |> 
    mutate(autonomie = as.numeric(autonomie)) |> 
    mutate(activites = as.numeric(activites)) |> 
@@ -364,7 +404,6 @@ qdv <- qdv |>
 
 ## Évolution
 
-```{r}
 ```{r}
 #| label: tbl-qdv-mois
 #| tbl-cap: Qualité de vie
@@ -419,17 +458,19 @@ l'inclusion sur l'évolution du patient.
 #| label: retour-tt
 
 aa <- qdv |> 
-  dplyr::filter(mois == "Inclusion") |>
+  dplyr::filter(mois == "inclusion") |>
   dplyr::select(id,qdv) |> 
   rename(qdv_inclusion = qdv)
 
-tt <- tt|>>
+tt <- tt|>
   left_join(aa, by = "id")
 ``` 
 
 ## Survie
 
 ```{r}
+#| label: prepa-surv
+
 dates <- tt |> 
   dplyr::select(starts_with("date_follow"),date_death) 
 
@@ -443,43 +484,51 @@ ttsurv <- Surv(suivi, dcd)
 
 ```{r}
 #| label: fig-survie-qdv
-#| fig-cap: Survival curve according to quality of life at induction
+#| fig-cap: Survival curve according to quality of life at induction (PFS)
 #| eval: true
 #| fig-asp: 1
 
-fsurv <- survfit(ttsurv~qdv_inclusion  , data = tt)
-ggsurvplot(fsurv,
-  palette = "jama",
-  title = "Survival curve according to quality of life at induction",
-  conf.int = TRUE,  
-  pval = TRUE,           
-  risk.table = TRUE,
-  legend.title = "Quality of life at induction",
-  legend.labs = 
-   c("Good", "Poor"),
-  risk.table.height = 0.3,
-  xlab = "Time in months",
-  ggtheme=theme_minimal()) 
+pop = "Population: all patients"
+fsurv <- survfit(ttsurvpfs~qdv , data = tt)
+survf(fsurv,
+      "Survival curve according to quality of life at induction (PFS)",
+      tt$qdv) 
 ```
 
 ```{r}
 #| label: fig-survie-qdv-age
-#| fig-cap: 'Survival curve according to quality of life at induction and age'
+#| fig-cap: 'Survival curve according to quality of life at induction and age (PFS)'
 #| eval: true
 #| fig-asp: 1
 
 
-fsurv <- survfit(ttsurv~qdv_inclusion + agec  , data = tt)
-ggsurvplot(fsurv,
-           title = "Survival curve according to quality of life at induction and age",
-  palette = "jama",
-  conf.int = FALSE,  
-  pval = TRUE,  
-  legend = "none",
-  risk.table = TRUE,
-  risk.table.height = 0.3,
-  xlab = "Time in months",
-  ggtheme=theme_minimal())  
+fsurv <- survfit(ttsurvpfs~qdv + agec  , data = tt)
+  ggsurvplot(fsurv,
+             title = "Survival curve according to quality of life at induction and age (PFS)",
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             xlim = c(0, 37),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = pop) %++%
+     scale_color_discrete(guide = guide_legend(nrow = 2, byrow = FALSE )) 
 ```
 
 
@@ -509,8 +558,8 @@ qdv |>
 ```
 
 ```{r}
-#| label: fig-$(1)
-#| fig-cap: aa
+#| label: fig-anxiete2
+#| fig-cap: Anxiete score by month
 
 qdv |> 
   drop_na(mois) |>

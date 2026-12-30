@@ -1,5 +1,5 @@
 ---
-subtitle: "suite"
+subtitle: "suite V 3.0"
 ---
 
 
@@ -30,7 +30,7 @@ library("survminer")
 #
 load("datas/follow.RData")
 expx <- TRUE
-classeur <- "follow_2812.ods"
+classeur <- "follow_2912.ods"
 #
 ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
 stt <- list(
@@ -89,6 +89,7 @@ survf <- function(fsurv = fsurv,title, group){
 }
 ```
  
+## Population entière
 
 ### OS
 
@@ -157,19 +158,19 @@ survf(fsurv,
 
 fsurv <- survfit(ttsurvos~agec , data = tt)
 survf(fsurv,
-      "Survival curve according to age (OS) ",
+      "Survival curve according to age (OS)",
       tt$agec)
 ```
 
 #### Qualité de vie
 ```{r}
-#| label: fig-survtt-osqdvxx
-#| fig-cap: Sc (OS)
+#| label: fig-survtti-osqdvxx
+#| fig-cap: Survival curve according to quality of life (OS)
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurvos~qdv , data = tt)
 survf(fsurv,
-      "Survival curve according to quality of life (OS) ",
+      "Survival curve according to quality of life (OS)",
       tt$qdv)
 ```
 
@@ -183,27 +184,9 @@ survf(fsurv,
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurvos~ecog, data = tt)
-ggsurvplot(fsurv,
-           title = "Survival curve according to ECOG score (OS)",
-           legend = "top",
-  palette = "jama",
-   conf.int = FALSE, 
-  surv.median.line = "hv", 
-  risk.table = TRUE,
-             risk.table.height = 0.3,
-             risk.table.fontsize = 3,
-             risk.table.title = "",
-             tables.theme = theme_minimal() +
-                theme(panel.grid.major = element_line(colour = "white"),
-                      panel.grid.minor = element_line(colour = "white")),
-             font.tickslab = 9,
-             font.x = 9,
-             font.y = 9,
-             font.legend = 9,
-             font.subtitle = c(9, "bold", "black"),
-             font.title = c(10, "bold", "black"),
-  xlab = "Time in months") %++% 
-  labs(subtitle = pop)
+survf(fsurv,
+      "Survival curve according to ECOG score (OS)",
+      tt$ecog)
 ```
 
 
@@ -211,12 +194,12 @@ ggsurvplot(fsurv,
 
 ```{r}
 #| label: fig-survt-osqdvoms
-#| fig-cap: Survival curve according to ECOG score (OS)
+#| fig-cap: Survival curve according to ECOG score and quality of life (OS)
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurvos~ecog + qdv , data = tt)
   ggsurvplot(fsurv,
-             title = "Survival curve according to ECOG score (OS)",
+             title = "Survival curve according to ECOG score and quality of life (OS)",
              legend.title = "",
              palette = "jama",
              conf.int = FALSE, 
@@ -305,25 +288,25 @@ survf(fsurv,
 
 #### Age
 ```{r}
-#| label: fig-survtt-pfs3
-#| fig-cap: Survival curve according to age (OS)
+#| label: fig-survtt-pfsage
+#| fig-cap: Survival curve according to age (PFS)
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurvpfs~agec , data = tt)
 survf(fsurv,
-      "Survival curve according to age (OS) ",
+      "Survival curve according to age (PFS) ",
       tt$agec)
 ```
 
 #### Qualité de vie
 ```{r}
 #| label: fig-survtt-pfsqdv5
-#| fig-cap: Survival curve according to quality of life (OS)
+#| fig-cap: Survival curve according to quality of life (PFS)
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurvpfs~qdv , data = tt)
 survf(fsurv,
-      "Survival curve according to quality of life (OS) ",
+      "Survival curve according to quality of life (PFS) ",
       tt$qdv)
 ```
 
@@ -333,49 +316,26 @@ survf(fsurv,
 
 ```{r}
 #| label: fig-survtt-pfsqdvoms
-#| fig-cap: Survival curve according to ECOG score (OS)
+#| fig-cap: Survival curve according to ECOG score (PFS)
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurvpfs ~ ecog  , data = tt)
-ggsurvplot(
-  fsurv,
-  title = "Survival curve according to ECOG score (OS)",
-  legend = "top",
-  palette = "jama",
-  conf.int = FALSE,
-  surv.median.line = "hv",
-  risk.table = TRUE,
-  risk.table.height = 0.3,
-  legend.title = "",
-  risk.table.fontsize = 3,
-  risk.table.title = "",
-  tables.theme = theme_minimal() +
-    theme(
-      panel.grid.major = element_line(colour = "white"),
-      panel.grid.minor = element_line(colour = "white")
-    ),
-  font.tickslab = 9,
-  font.x = 9,
-  font.y = 9,
-  font.legend = 9,
-  font.subtitle = c(9, "bold", "black"),
-  font.title = c(10, "bold", "black"),
-  xlab = "Time in months"
-) %++%
-  labs(subtitle = pop)
+survf(fsurv,
+      "Survival curve according to ECOG score (PFS) ",
+      tt$ecog)
 ```
-
+v
 
 #### Score OMS + qualité de vie
 
 ```{r}
 #| label: fig-survt-psfqdvoms
-#| fig-cap: Survival curve according to ECOG score and quality of life (OS)
+#| fig-cap: Survival curve according to ECOG score and quality of life (PFS)
 #| fig-asp: 1
 
 fsurv <- survfit(ttsurvpfs~ecog + qdv , data = tt)
   ggsurvplot(fsurv,
-             title = "Survival curve according to ECOG score and quality of life (OS)",
+             title = "Survival curve according to ECOG score and quality of life (PFS)",
              legend.title = "",
              palette = "jama",
              conf.int = FALSE, 
@@ -416,7 +376,7 @@ fsurv <- survfit(ttsurvpfs~ecog + qdv , data = tt)
 #| fig-cap: Overall survival curve (OS)
 #| fig-asp: 1
 
-pop = "First line"
+pop = "First line"                                                                                                                                  
 
 fsurv <- survfit(ttisurvos~1 , data = tti)
 ggsurvplot(fsurv,
@@ -638,7 +598,7 @@ survf(fsurv,
 
 fsurv <- survfit(ttisurvpfs~ecog  , data = tti)
 survf(fsurv,
-      "Survival curve according to ECOG score(PFS) ",
+      "Survival curve according to ECOG score (PFS) ",
       tt$ecog)
 ```
 
@@ -1049,5 +1009,21 @@ survf(fsurv,
       )
 ```
 
+```{r}
+#| label: fig-survtt-stoptt
+#| fig-cap: Survival curve according to anxiety (OS)
+#| fig-asp: 1
+
+pop = "Total population"
+tt <- tt |> 
+  mutate(fin6 = as.factor(if_else(if_alive_treatment_m06 == "off treatment", 1, 0)))
+
+pop=
+fsurv <- survfit(ttsurvos~fin6 , data = tt)
+survf(fsurv,
+      "Survival curve according to stopping treatment at M6 (OS)",
+      tt$fin6 
+      )
+```
 
 
