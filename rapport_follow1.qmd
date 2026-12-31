@@ -55,6 +55,7 @@ tabph <- function(df){
 }
 ```
 
+
 ```{r}
 #| label: macro-surv
 
@@ -87,6 +88,8 @@ survf <- function(fsurv = fsurv,title, group){
     labs(subtitle = pop) 
 }
 ```
+
+
 
 # Validation de la population
 

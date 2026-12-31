@@ -1,0 +1,375 @@
+---
+subtitle: "Compléments 2"
+cache: true
+---
+
+
+ \vspace*{\stretch{1}}
+
+\begin{tcolorbox}[colback=red!5!white,colframe=red!75!black,title= Sous-groupes]
+\begin{itemize}
+\item Petits effectifs
+\item  Multiplication des tests
+\end{itemize}
+
+\begin{center}
+\textbf{\Large Résultats discutables !}
+\end{center}
+\end{tcolorbox}
+
+ \vspace*{\stretch{2}}
+
+
+```{r}
+#| label: setup
+
+rm(list = ls())
+#
+library(baseph)
+library(tidyverse)
+library(gtsummary)
+library(kableExtra)
+library("forestmodel")
+library(labelled)
+library(epiDisplay)
+library(visdat)
+library(corrplot)
+library(biostats)
+library("colorspace")
+library("apyramid")
+library("FactoMineR")
+library("factoextra")
+library("missMDA")
+library("readODS")
+library("viridis")
+library("survival")
+library("survminer")
+#
+load("datas/follow.RData")
+expx <- FALSE
+classeur <- "follow_comp1.ods"
+#
+ptest <- list(all_continuous() ~ "t.test", all_categorical() ~ "chisq.test")
+stt <- list(
+  all_continuous() ~ "{mean} ± {sd}",
+  all_categorical() ~ "{n}/{N} ({p}%)"
+)
+
+tti <- tt |> 
+  dplyr::filter(prem_ligne == "First line") 
+
+ttr <- tt |> 
+  dplyr::filter(prem_ligne != "First line") 
+
+
+tabph <- function(df){
+  df |> 
+     bold_labels() |>
+       modify_header(label ~ " ") |>
+  add_ci(pattern = "{stat} [{ci}]") 
+}
+```
+
+
+# Courbes de survie
+
+```{r}
+#| label: macro-surv
+
+survf <- function(fsurv = fsurv,title, group){
+  ggsurvplot(fsurv,
+             title = title,
+             legend.title = "",
+             palette = "jama",
+             conf.int = FALSE, 
+             surv.median.line = "hv", 
+             pval = TRUE,
+             legend.labs = levels(droplevels(group)),
+             xlim = c(0, 36),
+             break.x.by = 6,
+             risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+             pval.size = 4,
+             xlab = "Time in months")%++% 
+    labs(subtitle = pop) 
+}
+```
+
+# iBTK +  venetoclax et QDV
+
+```{r}
+#| label: prepa1
+
+pop = "Total population"
+zz <- tt |> 
+  dplyr::filter(tt1 != "Other treatment") 
+
+dd <- zz |>
+  dplyr::select(date_inclusion,starts_with("date_fo"),date_death) |>
+  rowwise() |>
+  mutate(ddate = max(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(suivi = as.numeric(ddate -date_inclusion)/30.46) |>
+  mutate(dcd = ifelse(is.na(date_death), 0,1))
+zzsurvos <- Surv(dd$suivi, dd$dcd)
+
+# PFS
+
+rl <- zz |>
+  dplyr::select(starts_with("if_progressive_disease"),
+                date_death) |>
+  rowwise() |>
+  mutate(ddate = min(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(dsuivi = dd$ddate) |>
+  mutate(ddate1 = case_when(
+    ddate == Inf ~ dsuivi,
+    .default = ddate)) |>
+  mutate(dcdr = ifelse(ddate == Inf, 0,1)) |>
+  mutate(suivir = as.numeric(ddate1 -zz$date_inclusion)/30.46)
+
+zzsurvpfs <- Surv(rl$suivir, rl$dcdr)
+```
+
+
+## OS
+
+```{r}
+#| label: fig-survtt-os
+#| fig-cap: "Survival curve (OS) : BTKi vs ventoclax, quality of life"
+#| fig-asp: 1
+
+  
+
+fsurv <- survfit(zzsurvos~qdv + tt1 , data = zz)
+ggsurvplot(fsurv,
+           title = "Survival curve ",
+           legend = "none",
+  palette = "jama",
+   conf.int = FALSE, 
+  surv.median.line = "hv", 
+  pval = TRUE,
+  risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+  xlab = "Time in months") %++% 
+  labs(subtitle = pop)
+```
+
+```{r}
+#| label: tbl-os1
+#| tbl-cap: "BTKi vs ventoclax, quality of life - OS (Cox model)"
+#| 
+coxph(zzsurvos~qdv + tt1 , data = zz) |>  
+  tbl_regression(exponentiate = TRUE) |> 
+     bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  add_n() |> 
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "qdv-os", lg = FALSE) 
+```
+
+
+## PFS
+
+```{r}
+#| label: fig-survtt-pfs
+#| fig-cap: "Survival curve (PFS) : BTKi vs ventoclax, quality of life"
+#| fig-asp: 1
+
+
+fsurv <- survfit(zzsurvpfs~qdv + tt1 , data = zz)
+ggsurvplot(fsurv,
+           title = "Survival curve ",
+           legend = "none",
+  palette = "jama",
+   conf.int = FALSE, 
+  surv.median.line = "hv", 
+  pval = TRUE,
+  risk.table = TRUE,
+             risk.table.height = 0.3,
+             risk.table.fontsize = 3,
+             risk.table.title = "",
+             tables.theme = theme_minimal() +
+                theme(panel.grid.major = element_line(colour = "white"),
+                      panel.grid.minor = element_line(colour = "white")),
+             font.tickslab = 9,
+             font.x = 9,
+             font.y = 9,
+             font.legend = 9,
+             font.subtitle = c(9, "bold", "black"),
+             font.title = c(10, "bold", "black"),
+  xlab = "Time in months") %++% 
+  labs(subtitle = pop)
+```
+```{r}
+#| label: qdv-pfs
+#| tbl-cap: "Survival curve (PFS) : BTKi vs ventoclax, quality of life (Cox model)"
+```
+
+
+```{r}
+#| label: tbl-pfs1
+#| tbl-cap: "BTKi vs ventoclax, quality of life - PFS (Cox model)"
+#| 
+coxph(zzsurvpfs~qdv + tt1 , data = zz) |>  
+  tbl_regression(exponentiate = TRUE) |> 
+     bold_labels() |> 
+  bold_p() |>
+   modify_header(label ~ " ") |>
+  add_n() |> 
+  pexptabph(exp = expx, nomfich = classeur , nomsheet = "qdv-pfs", lg = FALSE) 
+```
+
+
+
+# iBTK 
+```{r}
+#| label: prepa2
+
+pop = "Total population"
+zz <- tt |> 
+  dplyr::filter(tt1 == "BTKi") 
+
+dd <- zz |>
+  dplyr::select(date_inclusion,starts_with("date_fo"),date_death) |>
+  rowwise() |>
+  mutate(ddate = max(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(suivi = as.numeric(ddate -date_inclusion)/30.46) |>
+  mutate(dcd = ifelse(is.na(date_death), 0,1))
+zzsurvos <- Surv(dd$suivi, dd$dcd)
+
+
+rl <- zz |>
+  dplyr::select(starts_with("if_progressive_disease"),
+                date_death) |>
+  rowwise() |>
+  mutate(ddate = min(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(dsuivi = dd$ddate) |>
+  mutate(ddate1 = case_when(
+    ddate == Inf ~ dsuivi,
+    .default = ddate)) |>
+  mutate(dcdr = ifelse(ddate == Inf, 0,1)) |>
+  mutate(suivir = as.numeric(ddate1 -zz$date_inclusion)/30.46)
+
+zzsurvpfs <- Surv(rl$suivir, rl$dcdr)
+```
+
+
+## OS
+
+```{r}
+#| label: fig-survtt-os_btki
+#| fig-cap: "Survival curve (OS) : BTKi , quality of life"
+#| fig-asp: 1
+
+  
+
+fsurv <- survfit(zzsurvos~qdv , data = zz)
+survf(fsurv,
+      "SSurvival curve (OS) : BTKi , quality of life",
+      tt$qdv)
+```
+
+## PFS
+
+```{r}
+#| label: fig-survtt-pfs_btki
+#| fig-cap: "Survival curve (PFS) : BTKi , quality of life"
+#| fig-asp: 1
+
+  
+
+fsurv <- survfit(zzsurvpfs~qdv , data = zz)
+survf(fsurv,
+      "SSurvival curve (PFS) : BTKi , quality of life",
+      tt$qdv)
+```
+
+# Venetoclax 
+```{r}
+#| label: prepa3
+
+pop = "Total population"
+zz <- tt |> 
+  dplyr::filter(tt1 == "venetoclax") 
+
+dd <- zz |>
+  dplyr::select(date_inclusion,starts_with("date_fo"),date_death) |>
+  rowwise() |>
+  mutate(ddate = max(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(suivi = as.numeric(ddate -date_inclusion)/30.46) |>
+  mutate(dcd = ifelse(is.na(date_death), 0,1))
+zzsurvos <- Surv(dd$suivi, dd$dcd)
+
+
+rl <- zz |>
+  dplyr::select(starts_with("if_progressive_disease"),
+                date_death) |>
+  rowwise() |>
+  mutate(ddate = min(c_across(everything()), na.rm = TRUE)) |>
+  ungroup() |>
+  mutate(dsuivi = dd$ddate) |>
+  mutate(ddate1 = case_when(
+    ddate == Inf ~ dsuivi,
+    .default = ddate)) |>
+  mutate(dcdr = ifelse(ddate == Inf, 0,1)) |>
+  mutate(suivir = as.numeric(ddate1 -zz$date_inclusion)/30.46)
+
+zzsurvpfs <- Surv(rl$suivir, rl$dcdr)
+```
+
+
+## OS
+
+```{r}
+#| label: fig-survtt-os_vene
+#| fig-cap: "Survival curve (OS) : Venetoclax , quality of life"
+#| fig-asp: 1
+
+  
+
+fsurv <- survfit(zzsurvos~qdv , data = zz)
+survf(fsurv,
+      "SSurvival curve (OS) : Venetoclax , quality of life",
+      tt$qdv)
+```
+
+## PFS
+
+```{r}
+#| label: fig-survtt-pfs_vene
+#| fig-cap: "Survival curve (PFS) : BTKi , quality of life"
+#| fig-asp: 1
+
+  
+
+fsurv <- survfit(zzsurvpfs~qdv , data = zz)
+survf(fsurv,
+      "SSurvival curve (PFS) : Venetoclax , quality of life",
+      tt$qdv)
+```
